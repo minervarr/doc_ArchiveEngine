@@ -4,13 +4,13 @@
 >
 > | Old (single repo) | New |
 > |---|---|
-> | `core/` (CMake, include, src), `platform/android/`, `scripts/`, `LICENSE` | `src_ArchiveEngine/` (same relative paths) |
-> | `core/fs/tests/*.cc` | `test_ArchiveEngine/tests/*.cc` |
-> | `ARC_BUILD_FS_TESTS` option in `core/CMakeLists.txt` | removed; `test_ArchiveEngine/CMakeLists.txt` builds the 4 tests and registers them with ctest (`arc_paths_test`, `arc_walk_test`, `arc_media_index_test`, `arc_list_test`) |
-> | `README.md`, `AGENTS.md`, `CLAUDE.md` | `doc_ArchiveEngine/` |
+> | `core/` (CMake, include, src), `platform/android/`, `scripts/`, `LICENSE` | `src-archive-engine/` (same relative paths) |
+> | `core/fs/tests/*.cc` | `test-archive-engine/tests/*.cc` |
+> | `ARC_BUILD_FS_TESTS` option in `core/CMakeLists.txt` | removed; `test-archive-engine/CMakeLists.txt` builds the 4 tests and registers them with ctest (`arc_paths_test`, `arc_walk_test`, `arc_media_index_test`, `arc_list_test`) |
+> | `README.md`, `AGENTS.md`, `CLAUDE.md` | `doc-archive-engine/` |
 >
-> Build + test: `cmake -S test_ArchiveEngine -B build -G Ninja && cmake --build build && ctest --test-dir build`
-> (finds the engine at `../src_ArchiveEngine`; override with `-DARC_SRC_DIR=`). Consumers add only `src_ArchiveEngine` as a
+> Build + test: `cmake -S test-archive-engine -B build -G Ninja && cmake --build build && ctest --test-dir build`
+> (finds the engine at `../src-archive-engine`; override with `-DARC_SRC_DIR=`). Consumers add only `src-archive-engine` as a
 > submodule and `add_subdirectory(core)`. The rest of this file keeps the old paths (historical).
 
 
