@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\begin{document}
+\section*{archive-engine: repository structure}
+Every project has three repositories: source (code and license only), tests and documentation.
+\begin{itemize}
+\item \texttt{src-archive-engine}: main source (portable code and the default Linux build);
+\item \texttt{test-archive-engine}: tests, examples, prototypes and demonstration applications (not products);
+\item \texttt{doc-archive-engine}: documentation.
+\item \texttt{src-android-archive-engine}: platform repository, mounted as a git submodule of \texttt{src-archive-engine} at \texttt{platform/android} (same path as before, so no build path changed).
+\end{itemize}
+To build a platform, initialise its submodule (\texttt{git submodule update --init <path>}) and build from that folder; a clone without submodules contains no code of other platforms.
+\end{document}
