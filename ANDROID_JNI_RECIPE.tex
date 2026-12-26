@@ -1,0 +1,858 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage[margin=2.2cm]{geometry}\usepackage{enumitem}\usepackage{fancyvrb}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{ArchiveEngine --- Android (JNI) glue: copy-paste recipe}\author{Doc\_ArchiveEngine}\date{2026-12-26}
+\begin{document}\maketitle
+\section{Why this is a recipe and not a repository}
+The Android layer of the library (the former \code{src\_android\_ArchiveEngine}, earlier \code{platform/android} inside \code{src\_ArchiveEngine}) is boilerplate: a JNI wrapper that does nothing by itself and a Java class that loads it. By the author's decision a library's platform glue is documentation. This page is the complete recipe; a working Gradle project is \code{test\_ArchiveEngine/android\_example/} (same files, verified identical to what follows); the working copy of an application lives in that application's own Android repository. The old GitHub repository \code{src\_android\_ArchiveEngine} is left untouched and listed as a deletion candidate.
+
+\section{What you must provide, in order}
+\begin{enumerate}[nosep]
+\item Add \code{src\_ArchiveEngine} to your project (submodule, folder named \code{src\_ArchiveEngine}). Its \code{CMakeLists.txt} is at the repository root (there is no \code{core/} any more). \code{ARC\_BUILD\_ARCHIVE} is ON by default; on Android libarchive 3.7.4 is cross-compiled automatically with \code{ExternalProject}. \code{net} and \code{tag} are OFF; if you turn them on, they cross-compile curl/mbedTLS/TagLib themselves.
+\item In your native \code{CMakeLists.txt}: \code{add\_subdirectory(<path>/src\_ArchiveEngine)}, build a shared library \code{archive\_engine} from the JNI sources, link \code{arc\_archive} (and \code{log}).
+\item Java: class \code{io.nava.archive\_engine.ArchiveEngine} (three native methods, loads the library) and, only if you want the system media catalogue, class \code{io.nava.archive\_engine.MediaIndex}. The JNI function names encode the package: \code{io.nava.archive\_engine} becomes \code{Java\_io\_nava\_archive\_1engine\_...} (the underscore of \code{archive\_engine} is written \code{\_1}). If you change the package you must rename every JNI function.
+\item Optional but required for a correct Android layout: call \code{arc::fs::setPlatformDirs()} with the app's private directory (from \code{Context.getFilesDir()}) before using \code{arc::fs::layout()}; the library cannot derive the package name or user id.
+\item Optional media index: after the Activity exists, call \code{arc::fs::installAndroidMediaIndex(JavaVM*, jobject activity)} once (it uses the activity's class loader, never \code{FindClass} from a native thread). It returns false if the Java half is not packaged: then \code{MediaIndex::available()} stays false and callers walk the tree, which is the desktop behaviour.
+\item Gradle: \code{com.android.library}, namespace \code{io.nava.archive\_engine}, \code{minSdk 30}, ABIs \code{armeabi-v7a, arm64-v8a, x86}, \code{-DANDROID\_STL=c++\_shared}, CMake 3.22.1; ProGuard rule \code{-keep class io.nava.archive\_engine.** \{ *; \}}.
+\end{enumerate}
+
+\section{Files}
+All files below are verbatim copies of \code{test\_ArchiveEngine/android\_example/}.
+
+\subsection*{\code{CMakeLists.txt}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+cmake_minimum_required(VERSION 3.22.1)
+project(archive_engine_android LANGUAGES C CXX)
+
+set(ARC_BUILD_ARCHIVE ON CACHE BOOL "" FORCE)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../src_ArchiveEngine ${CMAKE_CURRENT_BINARY_DIR}/core)
+
+find_library(log-lib log)
+
+add_library(archive_engine SHARED archive_jni.cpp)
+target_include_directories(archive_engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+# Release-only optimizations: aggressive opt, thin LTO, hidden symbols and
+# dead-code stripping for smaller, faster .so files. Debug stays untouched.
+target_compile_options(archive_engine PRIVATE
+    $<$<CONFIG:Release>:-O3 -flto=thin -fvisibility=hidden -fvisibility-inlines-hidden -ffunction-sections -fdata-sections -fomit-frame-pointer>
+)
+target_link_options(archive_engine PRIVATE
+    $<$<CONFIG:Release>:-flto=thin -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,--strip-all>
+)
+
+target_link_libraries(archive_engine arc_archive ${log-lib})
+
+\end{Verbatim}
+
+\subsection*{\code{archive\_jni.cpp}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+#include <jni.h>
+#include <string>
+#include <vector>
+
+#include "arc/archive.hh"
+#include "debug.h"
+
+static std::string jstr(JNIEnv *env, jstring js) {
+    if (!js) return {};
+    const char *cs = env->GetStringUTFChars(js, nullptr);
+    std::string s(cs);
+    env->ReleaseStringUTFChars(js, cs);
+    return s;
+}
+
+static thread_local std::string g_last_error;
+
+extern "C" {
+
+JNIEXPORT jstring JNICALL
+Java_io_nava_archive_1engine_ArchiveEngine_getLastError(JNIEnv *env, jclass) {
+    return env->NewStringUTF(g_last_error.c_str());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_nava_archive_1engine_ArchiveEngine_extract(
+        JNIEnv *env, jclass,
+        jstring jArchivePath, jstring jDestDir) {
+
+    ARC_TRACE("extract");
+    auto result = arc::archive_extract(jstr(env, jArchivePath), jstr(env, jDestDir));
+    if (!result.ok()) {
+        g_last_error = result.error().message;
+        return JNI_FALSE;
+    }
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_nava_archive_1engine_ArchiveEngine_compress(
+        JNIEnv *env, jclass,
+        jobjectArray jSrcPaths, jstring jDestPath, jstring jFormat) {
+
+    ARC_TRACE("compress");
+    jsize count = env->GetArrayLength(jSrcPaths);
+    std::vector<std::string> src_paths;
+    src_paths.reserve(count);
+    for (jsize i = 0; i < count; ++i) {
+        auto js = (jstring)env->GetObjectArrayElement(jSrcPaths, i);
+        src_paths.push_back(jstr(env, js));
+        env->DeleteLocalRef(js);
+    }
+
+    std::string format = jstr(env, jFormat);
+    arc::ArchiveFormat fmt =
+        (format == "zip") ? arc::ArchiveFormat::Zip : arc::ArchiveFormat::TarGz;
+
+    auto result = arc::archive_compress(src_paths, jstr(env, jDestPath), fmt);
+    if (!result.ok()) {
+        g_last_error = result.error().message;
+        return JNI_FALSE;
+    }
+    return JNI_TRUE;
+}
+
+} // extern "C"
+
+\end{Verbatim}
+
+\subsection*{\code{debug.h}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+#pragma once
+#include "arc/log.hh"
+
+// Logs entry of a scope; use at top of JNI functions.
+#define ARC_TRACE(func) ARC_LOGD("[TRACE] " func " enter")
+
+\end{Verbatim}
+
+\subsection*{\code{media\_index\_android.hh}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+#pragma once
+
+#include <jni.h>
+
+namespace arc {
+namespace fs {
+
+// ---------------------------------------------------------------------------
+// Installs the MediaStore-backed arc::fs::MediaIndex backend.
+//
+// Call once, from the platform layer, before anything scans. After it returns
+// true, arc::fs::MediaIndex::available() is true and query() answers from the
+// system's catalogue instead of the caller having to walk the tree.
+//
+// `activity` is the app's Activity (or any Context) as a LOCAL or global
+// reference — a global one is taken internally and held for the life of the
+// process. `vm` is the process JavaVM; every call below attaches the calling
+// thread to it, because a scan runs on a thread the JVM has never seen.
+//
+// Two things this deliberately does NOT do:
+//
+//   * It never calls FindClass() from a native thread. A thread attached that
+//     way gets the SYSTEM classloader, which cannot see classes packaged in the
+//     app — so io/nava/archive_engine/MediaIndex would simply not be found, and
+//     the failure looks like the class being absent rather than unreachable.
+//     The activity's own getClassLoader() is asked instead.
+//
+//   * It does not fail the process when the class is missing. An app that has
+//     not packaged the Java half gets `false` back, no backend is installed,
+//     and every caller falls through to walking the tree — which is exactly
+//     what happens on desktop, and is a working app rather than a broken one.
+//
+// Returns false if the class or its methods cannot be reached.
+// ---------------------------------------------------------------------------
+bool installAndroidMediaIndex(JavaVM *vm, jobject activity);
+
+} // namespace fs
+} // namespace arc
+
+\end{Verbatim}
+
+\subsection*{\code{media\_index\_jni.cpp}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+#include "media_index_android.hh"
+
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "arc/fs/media_index.hh"
+#include "arc/log.hh"
+
+namespace arc {
+namespace fs {
+namespace {
+
+// Mirrored EXACTLY in MediaIndex.java. Two flat arrays rather than a list of
+// objects: one call and two array copies, instead of six accessor hops per row
+// over a library that can run to tens of thousands of tracks.
+constexpr int kStrideStr = 6;  // path, title, artist, albumArtist, album, genre
+constexpr int kStrideNum = 7;  // size, mtimeUnix, track, disc, year, durationMs, bitrate
+
+// Attaches the calling thread for as long as it is in scope, and detaches on
+// the way out ONLY if it was this object that attached it. A scan runs on a
+// thread the JVM has never seen; detaching a thread that was already attached
+// (the UI thread, say) would pull the floor out from under its caller.
+class ScopedEnv {
+public:
+    explicit ScopedEnv(JavaVM *vm) : vm_(vm) {
+        if (!vm_) return;
+        const jint rc = vm_->GetEnv(reinterpret_cast<void **>(&env_), JNI_VERSION_1_6);
+        if (rc == JNI_OK) return;
+        if (rc == JNI_EDETACHED && vm_->AttachCurrentThread(&env_, nullptr) == JNI_OK)
+            attached_ = true;
+        else
+            env_ = nullptr;
+    }
+    ~ScopedEnv() {
+        if (attached_ && vm_) vm_->DetachCurrentThread();
+    }
+    ScopedEnv(const ScopedEnv &) = delete;
+    ScopedEnv &operator=(const ScopedEnv &) = delete;
+
+    JNIEnv *get() const { return env_; }
+    explicit operator bool() const { return env_ != nullptr; }
+
+private:
+    JavaVM *vm_ = nullptr;
+    JNIEnv *env_ = nullptr;
+    bool attached_ = false;
+};
+
+// Clears a pending Java exception and reports it, so the next JNI call is not
+// made with one still in flight (which aborts the process).
+bool failed(JNIEnv *env, const char *what) {
+    if (!env->ExceptionCheck()) return false;
+    env->ExceptionDescribe();
+    env->ExceptionClear();
+    ARC_LOGW("media index: %s threw", what);
+    return true;
+}
+
+std::string toUtf8(JNIEnv *env, jstring s) {
+    if (!s) return {};
+    const char *chars = env->GetStringUTFChars(s, nullptr);
+    if (!chars) return {};
+    std::string out(chars);
+    env->ReleaseStringUTFChars(s, chars);
+    return out;
+}
+
+class AndroidMediaIndex : public MediaIndexBackend {
+public:
+    JavaVM *vm = nullptr;
+    jobject activity = nullptr;   // global ref
+    jclass cls = nullptr;         // global ref to io/nava/archive_engine/MediaIndex
+    jmethodID mQuery = nullptr;
+    jmethodID mTakeStrings = nullptr;
+    jmethodID mTakeNumbers = nullptr;
+    jmethodID mGeneration = nullptr;
+    jmethodID mObserve = nullptr;
+
+    std::mutex changeMu;
+    std::function<void()> onChange;
+
+    bool query(const std::string &root, std::vector<MediaRecord> &out,
+               Error &err) override {
+        ScopedEnv env(vm);
+        if (!env) {
+            err.kind = ErrorKind::Io;
+            err.message = "media index: cannot attach to the JVM";
+            return false;
+        }
+        JNIEnv *e = env.get();
+
+        jstring jroot = e->NewStringUTF(root.c_str());
+        const jint count = e->CallStaticIntMethod(cls, mQuery, activity, jroot);
+        e->DeleteLocalRef(jroot);
+        if (failed(e, "MediaIndex.query") || count < 0) {
+            // Below the Java side, a negative count means the ContentResolver
+            // refused — most often because the all-files grant is not in hand
+            // yet, which is an ordinary state on a first launch. It is an
+            // error here so the caller can tell it apart from "the index knows
+            // of nothing under this root", whose answer is different.
+            err.kind = ErrorKind::Io;
+            err.message = "media index: query refused (no storage access yet?)";
+            return false;
+        }
+        if (count == 0) return true;   // success, and genuinely empty
+
+        auto strs = static_cast<jobjectArray>(
+            e->CallStaticObjectMethod(cls, mTakeStrings));
+        if (failed(e, "MediaIndex.takeStrings") || !strs) {
+            err.kind = ErrorKind::Io;
+            err.message = "media index: string results unavailable";
+            return false;
+        }
+        auto nums = static_cast<jlongArray>(
+            e->CallStaticObjectMethod(cls, mTakeNumbers));
+        if (failed(e, "MediaIndex.takeNumbers") || !nums) {
+            e->DeleteLocalRef(strs);
+            err.kind = ErrorKind::Io;
+            err.message = "media index: numeric results unavailable";
+            return false;
+        }
+
+        // Guard against a stride mismatch rather than trusting it. The two
+        // sides are written to agree; if an edit ever breaks that, reading past
+        // the end is a crash somewhere else entirely.
+        const jsize haveStr = e->GetArrayLength(strs);
+        const jsize haveNum = e->GetArrayLength(nums);
+        if (haveStr < count * kStrideStr || haveNum < count * kStrideNum) {
+            e->DeleteLocalRef(strs);
+            e->DeleteLocalRef(nums);
+            err.kind = ErrorKind::Parse;
+            err.message = "media index: result stride disagrees with MediaIndex.java";
+            return false;
+        }
+
+        std::vector<jlong> n(static_cast<size_t>(count) * kStrideNum);
+        e->GetLongArrayRegion(nums, 0, count * kStrideNum, n.data());
+
+        out.reserve(out.size() + static_cast<size_t>(count));
+        for (jint i = 0; i < count; i++) {
+            const jsize s = i * kStrideStr;
+            const size_t m = static_cast<size_t>(i) * kStrideNum;
+
+            MediaRecord r;
+            auto take = [&](jsize idx) {
+                auto js = static_cast<jstring>(e->GetObjectArrayElement(strs, idx));
+                std::string v = toUtf8(e, js);
+                if (js) e->DeleteLocalRef(js);
+                return v;
+            };
+            r.path        = take(s);
+            r.title       = take(s + 1);
+            r.artist      = take(s + 2);
+            r.albumArtist = take(s + 3);
+            r.album       = take(s + 4);
+            r.genre       = take(s + 5);
+
+            r.size        = n[m];
+            r.mtimeUnix   = n[m + 1];
+            r.trackNumber = static_cast<int>(n[m + 2]);
+            r.discNumber  = static_cast<int>(n[m + 3]);
+            r.year        = static_cast<int>(n[m + 4]);
+            r.durationMs  = static_cast<int>(n[m + 5]);
+            r.bitrateBps  = static_cast<int>(n[m + 6]);
+            // sampleRate/channels/bitDepth stay 0 — no column carries them.
+
+            if (!r.path.empty()) out.push_back(std::move(r));
+        }
+
+        e->DeleteLocalRef(strs);
+        e->DeleteLocalRef(nums);
+        return true;
+    }
+
+    uint64_t generation() override {
+        ScopedEnv env(vm);
+        if (!env) return 0;
+        JNIEnv *e = env.get();
+        const jlong g = e->CallStaticLongMethod(cls, mGeneration, activity);
+        if (failed(e, "MediaIndex.generation")) return 0;
+        return g < 0 ? 0 : static_cast<uint64_t>(g);
+    }
+
+    bool observe(std::function<void()> cb, Error &err) override {
+        {
+            std::lock_guard<std::mutex> lk(changeMu);
+            onChange = std::move(cb);
+        }
+        ScopedEnv env(vm);
+        if (!env) {
+            err.kind = ErrorKind::Io;
+            err.message = "media index: cannot attach to the JVM";
+            return false;
+        }
+        JNIEnv *e = env.get();
+        const jboolean ok = e->CallStaticBooleanMethod(cls, mObserve, activity);
+        if (failed(e, "MediaIndex.observe") || !ok) {
+            err.kind = ErrorKind::Io;
+            err.message = "media index: could not register a content observer";
+            return false;
+        }
+        return true;
+    }
+
+    void fireChange() {
+        std::function<void()> cb;
+        {
+            std::lock_guard<std::mutex> lk(changeMu);
+            cb = onChange;
+        }
+        if (cb) cb();
+    }
+};
+
+AndroidMediaIndex g_backend;
+
+} // namespace
+
+bool installAndroidMediaIndex(JavaVM *vm, jobject activity) {
+    if (!vm || !activity) return false;
+
+    ScopedEnv env(vm);
+    if (!env) {
+        ARC_LOGW("media index: no JNIEnv; the walk fallback stays in use");
+        return false;
+    }
+    JNIEnv *e = env.get();
+
+    // Reach the class through the ACTIVITY'S classloader, never FindClass().
+    // A native thread attached to the JVM gets the system loader, which cannot
+    // see classes packaged in the app — the lookup would fail in a way that
+    // reads as "the class is missing" rather than "it is not visible from here".
+    jclass actCls = e->GetObjectClass(activity);
+    jmethodID getLoader = e->GetMethodID(actCls, "getClassLoader",
+                                         "()Ljava/lang/ClassLoader;");
+    if (failed(e, "getClassLoader lookup") || !getLoader) return false;
+    jobject loader = e->CallObjectMethod(activity, getLoader);
+    if (failed(e, "getClassLoader") || !loader) return false;
+
+    jclass loaderCls = e->FindClass("java/lang/ClassLoader");
+    jmethodID loadClass = e->GetMethodID(loaderCls, "loadClass",
+                                         "(Ljava/lang/String;)Ljava/lang/Class;");
+    jstring name = e->NewStringUTF("io.nava.archive_engine.MediaIndex");
+    auto cls = static_cast<jclass>(e->CallObjectMethod(loader, loadClass, name));
+    e->DeleteLocalRef(name);
+    if (failed(e, "loadClass(MediaIndex)") || !cls) {
+        // The app did not package the Java half. Not fatal: no backend is
+        // installed, and every caller walks the tree exactly as it does on a
+        // desktop.
+        ARC_LOGI("media index: MediaIndex.java not packaged; walking instead");
+        return false;
+    }
+
+    g_backend.vm = vm;
+    g_backend.activity = e->NewGlobalRef(activity);
+    g_backend.cls = static_cast<jclass>(e->NewGlobalRef(cls));
+    e->DeleteLocalRef(cls);
+
+    g_backend.mQuery = e->GetStaticMethodID(
+        g_backend.cls, "query", "(Landroid/content/Context;Ljava/lang/String;)I");
+    g_backend.mTakeStrings = e->GetStaticMethodID(
+        g_backend.cls, "takeStrings", "()[Ljava/lang/String;");
+    g_backend.mTakeNumbers = e->GetStaticMethodID(
+        g_backend.cls, "takeNumbers", "()[J");
+    g_backend.mGeneration = e->GetStaticMethodID(
+        g_backend.cls, "generation", "(Landroid/content/Context;)J");
+    g_backend.mObserve = e->GetStaticMethodID(
+        g_backend.cls, "observe", "(Landroid/content/Context;)Z");
+
+    if (failed(e, "MediaIndex method lookup") || !g_backend.mQuery ||
+        !g_backend.mTakeStrings || !g_backend.mTakeNumbers ||
+        !g_backend.mGeneration || !g_backend.mObserve) {
+        ARC_LOGW("media index: MediaIndex.java is present but does not match "
+                 "media_index_jni.cpp; walking instead");
+        return false;
+    }
+
+    setMediaIndexBackend(&g_backend);
+    ARC_LOGI("media index: MediaStore backend installed");
+    return true;
+}
+
+} // namespace fs
+} // namespace arc
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_nava_archive_1engine_MediaIndex_nativeOnChange(JNIEnv *, jclass) {
+    // Arrives on the observer's own HandlerThread. The consumer's callback is
+    // expected to be thread-safe — the one this replaces (a FolderWatcher
+    // callback) already was, because inotify delivered on its own thread too.
+    //
+    // Same translation unit as the backend, so the anonymous-namespace object
+    // is reachable directly and needs no forwarding shim.
+    arc::fs::g_backend.fireChange();
+}
+
+\end{Verbatim}
+
+\subsection*{\code{src/main/java/io/nava/archive\_engine/ArchiveEngine.java}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+package io.nava.archive_engine;
+
+public final class ArchiveEngine {
+
+    static {
+        System.loadLibrary("archive_engine");
+    }
+
+    private ArchiveEngine() {}
+
+    /**
+     * Extract an archive into destDir.
+     * Supported formats: tar, tar.gz, tar.bz2, tar.xz, zip (auto-detected).
+     *
+     * @param archivePath absolute path to the archive file
+     * @param destDir     absolute path to the destination directory (must exist)
+     * @return true on success; call getLastError() on failure
+     */
+    public static native boolean extract(String archivePath, String destDir);
+
+    /**
+     * Compress one or more source paths into a single archive.
+     *
+     * @param srcPaths  absolute paths to files or directories to include
+     * @param destPath  absolute path for the output archive
+     * @param format    "tar.gz" or "zip"
+     * @return true on success; call getLastError() on failure
+     */
+    public static native boolean compress(String[] srcPaths, String destPath, String format);
+
+    /**
+     * Returns a human-readable error message from the last failed operation.
+     * Empty string if no error has occurred.
+     */
+    public static native String getLastError();
+}
+
+\end{Verbatim}
+
+\subsection*{\code{src/main/java/io/nava/archive\_engine/MediaIndex.java}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+package io.nava.archive_engine;
+
+import android.app.Activity;
+import android.content.Context;
+import android.database.ContentObserver;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.provider.MediaStore;
+
+import java.util.ArrayList;
+
+/**
+ * The system's own catalogue of audio files, as one query.
+ *
+ * <p>This exists because of what it replaces. Building the same list by walking
+ * the tree means a readdir and a stat per entry and an open per file to read a
+ * header — and since Android 11 every one of those goes through FUSE, a round
+ * trip into a userspace daemon. Android 12's FUSE passthrough and the later
+ * fuse-bpf work speed up reads on an already-open descriptor; they do nothing
+ * for the metadata operations a scan is actually made of. MediaStore already
+ * did that work when the files landed, so asking it costs one Binder call for
+ * the whole library.
+ *
+ * <p><b>What it cannot tell you:</b> sample rate, channel count and bit depth.
+ * No column carries them. An app that distinguishes a 16/44.1 release from a
+ * 24/96 one still has to open those files — it just no longer has to open all
+ * of them, and it can do it after the library is already on screen.
+ *
+ * <p>Results cross to native as two flat arrays rather than a list of objects:
+ * one JNI call and two array copies, instead of six accessor hops per row over
+ * a library that can run to tens of thousands of tracks. The strides are fixed
+ * and are mirrored exactly in media_index_jni.cpp — change one and you must
+ * change the other.
+ */
+public final class MediaIndex {
+
+    private MediaIndex() {}
+
+    /** Strings per row, in order. Mirrored in media_index_jni.cpp. */
+    public static final int STRIDE_STR = 6;   // path, title, artist, albumArtist, album, genre
+    /** Numbers per row, in order. Mirrored in media_index_jni.cpp. */
+    public static final int STRIDE_NUM = 7;   // size, mtimeUnix, track, disc, year, durationMs, bitrate
+
+    /** Filled by query(); read by the two accessors below. Not thread-safe: one query at a time. */
+    private static String[] lastStrings = new String[0];
+    private static long[] lastNumbers = new long[0];
+
+    private static ContentObserver observer;
+    private static HandlerThread observerThread;
+
+    /**
+     * Runs the query and returns the row count, or -1 on failure.
+     *
+     * <p>The results are held until the next call and fetched with
+     * {@link #takeStrings()} / {@link #takeNumbers()} — a return value cannot
+     * carry two arrays, and two extra JNI hops are cheaper than boxing rows.
+     *
+     * @param ctx  any Context; the ContentResolver is taken from it
+     * @param root absolute directory to restrict to, or null/empty for everything
+     */
+    public static int query(Context ctx, String root) {
+        lastStrings = new String[0];
+        lastNumbers = new long[0];
+        if (ctx == null) return -1;
+
+        // ALBUM_ARTIST, GENRE and BITRATE are API 30. minSdk here is lower, so
+        // the projection is built to match the device rather than assumed — on
+        // an older one those three simply come back empty and the caller sees
+        // the same "unknown" it sees for a file with no tag.
+        final boolean api30 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+
+        final ArrayList<String> proj = new ArrayList<>();
+        proj.add(MediaStore.Audio.Media.DATA);          // 0
+        proj.add(MediaStore.Audio.Media.TITLE);         // 1
+        proj.add(MediaStore.Audio.Media.ARTIST);        // 2
+        proj.add(api30 ? MediaStore.Audio.Media.ALBUM_ARTIST : MediaStore.Audio.Media.ARTIST);
+        proj.add(MediaStore.Audio.Media.ALBUM);         // 4
+        if (api30) proj.add(MediaStore.Audio.Media.GENRE);
+        proj.add(MediaStore.Audio.Media.SIZE);
+        proj.add(MediaStore.Audio.Media.DATE_MODIFIED);
+        proj.add(MediaStore.Audio.Media.TRACK);
+        proj.add(MediaStore.Audio.Media.YEAR);
+        proj.add(MediaStore.Audio.Media.DURATION);
+        if (api30) proj.add(MediaStore.Audio.Media.BITRATE);
+
+        String sel = MediaStore.Audio.Media.IS_MUSIC + " != 0";
+        String[] args = null;
+        if (root != null && !root.isEmpty()) {
+            // DATA is deprecated but still populated, and readable with the
+            // all-files grant this app already holds. It is also the only
+            // column that answers "is this file under that directory" for a
+            // root the user chose, rather than one of the media buckets
+            // RELATIVE_PATH is expressed in.
+            //
+            // '\' escapes, because '_' is a LIKE wildcard and is ordinary in a
+            // directory name: without it, a root of "/sdcard/my_music" would
+            // also match "/sdcard/myXmusic".
+            sel += " AND " + MediaStore.Audio.Media.DATA + " LIKE ? ESCAPE '\\'";
+            String prefix = root.endsWith("/") ? root : root + "/";
+            args = new String[] { escapeLike(prefix) + "%" };
+        }
+
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    proj.toArray(new String[0]), sel, args, null);
+            if (c == null) return -1;
+
+            final int n = c.getCount();
+            final String[] strs = new String[n * STRIDE_STR];
+            final long[] nums = new long[n * STRIDE_NUM];
+
+            final int iData = c.getColumnIndex(MediaStore.Audio.Media.DATA);
+            final int iTitle = c.getColumnIndex(MediaStore.Audio.Media.TITLE);
+            final int iArtist = c.getColumnIndex(MediaStore.Audio.Media.ARTIST);
+            final int iAlbumArtist = api30
+                    ? c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ARTIST) : -1;
+            final int iAlbum = c.getColumnIndex(MediaStore.Audio.Media.ALBUM);
+            final int iGenre = api30 ? c.getColumnIndex(MediaStore.Audio.Media.GENRE) : -1;
+            final int iSize = c.getColumnIndex(MediaStore.Audio.Media.SIZE);
+            final int iMtime = c.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED);
+            final int iTrack = c.getColumnIndex(MediaStore.Audio.Media.TRACK);
+            final int iYear = c.getColumnIndex(MediaStore.Audio.Media.YEAR);
+            final int iDur = c.getColumnIndex(MediaStore.Audio.Media.DURATION);
+            final int iBitrate = api30 ? c.getColumnIndex(MediaStore.Audio.Media.BITRATE) : -1;
+
+            int row = 0;
+            while (c.moveToNext()) {
+                final int s = row * STRIDE_STR;
+                final int m = row * STRIDE_NUM;
+
+                strs[s]     = str(c, iData);
+                strs[s + 1] = str(c, iTitle);
+                strs[s + 2] = str(c, iArtist);
+                strs[s + 3] = str(c, iAlbumArtist);
+                strs[s + 4] = str(c, iAlbum);
+                strs[s + 5] = str(c, iGenre);
+
+                nums[m]     = num(c, iSize);
+                nums[m + 1] = num(c, iMtime);          // unix SECONDS
+
+                // TRACK packs the disc into the thousands digit: disc 2 track 5
+                // is 2005. Values below 1000 are a plain track number on a
+                // single-disc release.
+                final long packed = num(c, iTrack);
+                nums[m + 2] = packed % 1000;           // track
+                nums[m + 3] = packed / 1000;           // disc (0 == not stated)
+
+                nums[m + 4] = num(c, iYear);
+                nums[m + 5] = num(c, iDur);
+                nums[m + 6] = num(c, iBitrate);
+                row++;
+            }
+
+            lastStrings = strs;
+            lastNumbers = nums;
+            return row;
+        } catch (Throwable t) {
+            // A SecurityException here means the all-files grant is not in hand
+            // yet. That is a normal state on a first launch, not a crash, and
+            // the caller's answer to it is to walk the tree instead.
+            return -1;
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    public static String[] takeStrings() {
+        String[] s = lastStrings;
+        lastStrings = new String[0];
+        return s;
+    }
+
+    public static long[] takeNumbers() {
+        long[] n = lastNumbers;
+        lastNumbers = new long[0];
+        return n;
+    }
+
+    /**
+     * A token that changes whenever the catalogue does, so an unchanged library
+     * can be recognised without querying it. 0 when the platform cannot say
+     * (below API 30), which means "fall back to comparing sizes and times".
+     *
+     * <p>Documented as more robust than DATE_MODIFIED, which moves in
+     * unexpected ways when an app calls File.setLastModified() or the clock is
+     * wrong.
+     */
+    public static long generation(Context ctx) {
+        if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 0;
+        try {
+            return MediaStore.getGeneration(ctx, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /**
+     * Registers for catalogue changes and calls {@link #nativeOnChange()}.
+     *
+     * <p>This is the replacement for a directory watch, and not a stylistic
+     * one: inotify on a FUSE mount ADDS THE WATCH SUCCESSFULLY and then never
+     * fires, so the failure is indistinguishable from a library nobody touched.
+     *
+     * <p>The observer runs on its own HandlerThread — registering it needs a
+     * Looper, and borrowing the main one would put filesystem-change work on
+     * the UI thread.
+     */
+    public static boolean observe(Context ctx) {
+        if (ctx == null) return false;
+        if (observer != null) return true;   // already watching
+        try {
+            observerThread = new HandlerThread("arc-media-index");
+            observerThread.start();
+            observer = new ContentObserver(new Handler(observerThread.getLooper())) {
+                @Override public void onChange(boolean selfChange, Uri uri) {
+                    nativeOnChange();
+                }
+            };
+            ctx.getContentResolver().registerContentObserver(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer);
+            return true;
+        } catch (Throwable t) {
+            observer = null;
+            if (observerThread != null) { observerThread.quit(); observerThread = null; }
+            return false;
+        }
+    }
+
+    /** Implemented in media_index_jni.cpp. */
+    private static native void nativeOnChange();
+
+    private static String escapeLike(String s) {
+        StringBuilder b = new StringBuilder(s.length() + 8);
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '%' || ch == '_' || ch == '\\') b.append('\\');
+            b.append(ch);
+        }
+        return b.toString();
+    }
+
+    private static String str(Cursor c, int col) {
+        if (col < 0 || c.isNull(col)) return "";
+        String v = c.getString(col);
+        return v == null ? "" : v;
+    }
+
+    private static long num(Cursor c, int col) {
+        if (col < 0 || c.isNull(col)) return 0;
+        return c.getLong(col);
+    }
+}
+
+\end{Verbatim}
+
+\subsection*{\code{build.gradle}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'io.nava.archive_engine'
+    compileSdk 35
+
+    defaultConfig {
+        minSdk 30
+        targetSdk 35
+
+        externalNativeBuild {
+            cmake {
+                cppFlags '-std=c++17'
+                arguments '-DANDROID_STL=c++_shared'
+                abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            consumerProguardFiles 'consumer-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.8.0'
+}
+
+\end{Verbatim}
+
+\subsection*{\code{settings.gradle}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "archive_engine"
+
+\end{Verbatim}
+
+\subsection*{\code{consumer-rules.pro}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+-keep class io.nava.archive_engine.** { *; }
+
+\end{Verbatim}
+
+\subsection*{\code{src/main/AndroidManifest.xml}}
+\begin{Verbatim}[fontsize=\scriptsize,breaklines=true]
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+
+\end{Verbatim}
+\end{document}

@@ -1,3 +1,5 @@
+> **REFACTOR 2026-12-26 (supersedes the paths below).** `core/` was flattened: `src_ArchiveEngine/{util,fs,archive,net,tag}` and `src_ArchiveEngine/CMakeLists.txt` are at the repo root, so consumers write `add_subdirectory(<submodule>)` (no `/core`). `platform/android` (JNI/Java/Gradle) is no longer a submodule: recipe in `ANDROID_JNI_RECIPE.tex`, runnable project in `test_ArchiveEngine/android_example/`. `scripts/` moved to `test_ArchiveEngine/scripts/`. See `src_ArchiveEngine/ESSENCE.tex`. Read "core/X" below as "X", and "platform/android" as the recipe.
+
 # CLAUDE.md
 
 > **SPLIT LAYOUT (2026-12-25).** archive_engine is now three sibling repositories. Old path -> new path:
