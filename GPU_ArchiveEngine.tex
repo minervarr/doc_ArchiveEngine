@@ -27,7 +27,7 @@ archive index and path logic & NOT VIABLE & Branching, small data, no arithmetic
 \end{tabular}
 \end{apatable}
 \section{Result}
-Amdahl ceiling: for the hashes the achievable speed-up is below 1 (the transfer exceeds the CPU time), so no GPU code was written. The CPU was optimized instead, with the same output: base64\_encode writes through a pointer ($\times 2.34$ on 1 MiB) and base64\_decode takes four valid characters at a time ($\times 4.10$); 800,000 random cases (valid text, spaces, newlines, padding in the middle, invalid bytes) give identical results, and md5\_base64\_test keeps a verbatim copy of the old functions as the reference.
+Amdahl ceiling: for the hashes the achievable speed-up is below 1 (the transfer exceeds the CPU time), so no GPU code was written. The CPU was optimized instead, with the same output: base64\_encode writes through a pointer ($\times 2.34$ on 1 MiB) and base64\_decode takes four valid characters at a time ($\times 4.10$); 800,000 random cases (valid text, spaces, newlines, padding in the middle, invalid bytes) give identical results, and md5\_base64\_test keeps a verbatim copy of the old functions as the reference. The decode fast path is proved equal to the original bit-buffer loop in Lean 4 (ArchiveProofs.decode4\_fast\_path, without sorry; the tail and invalid characters take the unchanged loop).
 \section{Classification of Every Calculation}
 Each row is a calculation of the audit with its file and line. Intensity is the arithmetic per byte moved; the copy rates are those measured above.
 \begin{apatable}{Calculation-Level Classification}{tab:l}
