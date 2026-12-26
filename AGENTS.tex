@@ -1,0 +1,210 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\newenvironment{Shaded}{}{}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.49,0.56,0.16}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\BuiltInTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{#1}}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.53,0.00,0.00}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.56,0.13,0.00}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.73,0.13,0.13}{\textit{#1}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.02,0.16,0.49}{#1}}
+\newcommand{\ImportTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{\textbf{#1}}}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.40,0.40,0.40}{#1}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.74,0.48,0.00}{#1}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.73,0.40,0.53}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.10,0.09,0.49}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\usepackage{longtable,booktabs,array}
+\usepackage{caption}
+\captionsetup[table]{skip=6pt}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\author{}
+\date{}
+
+\begin{document}
+
+\section{AGENTS --- archive\_engine}\label{agents--archive_engine}
+
+This is a shared native library, not an app. Consumers pin it as a git submodule
+and \texttt{add\_subdirectory(core)} it; there is no packaging step. The detailed manual
+is \href{CLAUDE.md}{\texttt{CLAUDE.md}} --- read it before changing a module. This file is the
+short version that applies to every change.
+
+\subsection{Modules}\label{modules}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}llll@{}}
+\toprule\noalign{}
+Module & Target & Default & What it is \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{core/util} & \texttt{arc\_util} & always & \texttt{Result\textless{}T\textgreater{}}/\texttt{Error}, logging, md5, base64, filename sanitisation \\
+\texttt{core/fs} & \texttt{arc\_fs} & ON & paths/layout, non-throwing walks, the MediaIndex seam \\
+\texttt{core/archive} & \texttt{arc\_archive} & ON & libarchive extract/compress \\
+\texttt{core/net} & \texttt{arc\_net} & OFF & libcurl HTTP + segmented downloader \\
+\texttt{core/tag} & \texttt{arc\_tag} & OFF & TagLib 2 read/write, cover art \\
+\end{longtable}
+}
+
+\subsection{Non-negotiables}\label{non-negotiables}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Namespace \texttt{arc::}, targets \texttt{arc\_*}.} Never reintroduce \texttt{ae::}/\texttt{ae\_*};
+  those belong to \texttt{audio\_engine}, and two \texttt{ae::Result} definitions are a silent
+  ODR violation. \texttt{AE\_IFDIR}/\texttt{AE\_IFREG} are libarchive\textquotesingle s names and stay.
+\item
+  \textbf{\texttt{core/} has no JNI and no frontend knowledge.} Android facts are pushed
+  in from the platform layer through \texttt{setPlatformDirs()} and
+  \texttt{setMediaIndexBackend()}. The one desktop platform branch is path resolution
+  in \texttt{arc\_fs}; do not grow a new SDK dependency around it.
+\item
+  \textbf{Modules stay independently switchable.} Do not make \texttt{arc\_fs} require
+  libarchive, or \texttt{arc\_util} require curl. A consumer builds only what it uses.
+\item
+  \textbf{Directory walks cannot throw.} \texttt{walk()} and \texttt{listDir()} exist because the
+  \texttt{std::filesystem} recursive iterator throws on an unreadable directory, and
+  the real call site is a scan thread with no handler above it.
+\item
+  \textbf{\texttt{Layout} separates user data from machine data.} \texttt{home}/\texttt{config}/\texttt{data}
+  are visible, portable, and on Android sit under FUSE; \texttt{state}/\texttt{cache} are
+  private and fast. A database belongs in \texttt{state}.
+\item
+  \textbf{User directories belong to the user.} Resolve \texttt{Music}, \texttt{Downloads},
+  \texttt{Pictures}, and \texttt{Documents} from \texttt{user-dirs.dirs}, falling back to the
+  conventional names when the file is absent; never create them as a side
+  effect of opening a database.
+\item
+  \textbf{Errors are values at module boundaries.} Use \texttt{arc::Result\textless{}T\textgreater{}} /
+  \texttt{arc::Error}; do not throw across a module API.
+\item
+  \textbf{Tests are plain \texttt{assert()} binaries.} Debug-only; run them directly.
+  Consumers that want them under CTest register them in their own build. A
+  behavior change needs a test that would fail without it.
+\item
+  \textbf{Commit and push with \href{git_wrapper}{\texttt{./git\_wrapper}}.} It forces the
+  \texttt{nava} identity, strips \texttt{Co-Authored-By}/generated trailers, and pushes
+  submodules before their parent. Shared changes land here first.
+\end{enumerate}
+
+\subsection{Build and test}\label{build-and-test}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{cmake} \AttributeTok{{-}S}\NormalTok{ core }\AttributeTok{{-}B}\NormalTok{ build\_test }\AttributeTok{{-}G}\NormalTok{ Ninja }\AttributeTok{{-}DCMAKE\_BUILD\_TYPE}\OperatorTok{=}\NormalTok{Debug }\DataTypeTok{\textbackslash{}}
+      \AttributeTok{{-}DARC\_BUILD\_ARCHIVE}\OperatorTok{=}\NormalTok{OFF }\AttributeTok{{-}DARC\_BUILD\_NET}\OperatorTok{=}\NormalTok{OFF }\AttributeTok{{-}DARC\_BUILD\_TAG}\OperatorTok{=}\NormalTok{OFF }\DataTypeTok{\textbackslash{}}
+      \AttributeTok{{-}DARC\_BUILD\_FS\_TESTS}\OperatorTok{=}\NormalTok{ON}
+\FunctionTok{cmake} \AttributeTok{{-}{-}build}\NormalTok{ build\_test}
+\ExtensionTok{./build\_test/fs/paths\_test}
+\ExtensionTok{./build\_test/fs/walk\_test}
+\ExtensionTok{./build\_test/fs/media\_index\_test}
+\ExtensionTok{./build\_test/fs/list\_test}
+\end{Highlighting}
+\end{Shaded}
+
+\texttt{core/archive} is ON by default only for consumers that want it; the standalone
+smoke build above turns it off so no configure reaches the network. The test
+binaries are not registered with CTest here; they are run directly, as the
+consumer repos do for their own assert suites.
+
+\subsection{Consumers}\label{consumers}
+
+\begin{verbatim}
+Klend-ario   -> libs/firstparty/archive_engine          (arc_fs)
+Matrix_Player -> framework/archive_engine              (arc_fs)
+streamer     -> first_party/KawusapiCC -> engine/archive_engine
+                                                    (arc_util, arc_net, arc_tag)
+\end{verbatim}
+
+Changes here are pushed before the consuming repository advances its pin. If a
+consumer needs something different, change the library first and record the
+decision there.
+
+\end{document}

@@ -1,0 +1,409 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\newenvironment{Shaded}{}{}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.49,0.56,0.16}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\BuiltInTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{#1}}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textit{#1}}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.53,0.00,0.00}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.56,0.13,0.00}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.73,0.13,0.13}{\textit{#1}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{1.00,0.00,0.00}{\textbf{#1}}}
+\newcommand{\ExtensionTok}[1]{#1}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.25,0.63,0.44}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.02,0.16,0.49}{#1}}
+\newcommand{\ImportTok}[1]{\textcolor[rgb]{0.00,0.50,0.00}{\textbf{#1}}}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{#1}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.40,0.40,0.40}{#1}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.00,0.44,0.13}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.74,0.48,0.00}{#1}}
+\newcommand{\RegionMarkerTok}[1]{#1}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.73,0.40,0.53}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.10,0.09,0.49}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.25,0.44,0.63}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.38,0.63,0.69}{\textbf{\textit{#1}}}}
+\usepackage{longtable,booktabs,array}
+\usepackage{caption}
+\captionsetup[table]{skip=6pt}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{quote}
+\textbf{REFACTOR 2026-12-26 (supersedes the paths below).} \texttt{core/} was flattened: \texttt{src\_ArchiveEngine/\{util,fs,archive,net,tag\}} and \texttt{src\_ArchiveEngine/CMakeLists.txt} are at the repo root, so consumers write \texttt{add\_subdirectory(\textless{}submodule\textgreater{})} (no \texttt{/core}). \texttt{platform/android} (JNI/Java/Gradle) is no longer a submodule: recipe in \texttt{ANDROID\_JNI\_RECIPE.tex}, runnable project in \texttt{test\_ArchiveEngine/android\_example/}. \texttt{scripts/} moved to \texttt{test\_ArchiveEngine/scripts/}. See \texttt{src\_ArchiveEngine/ESSENCE.tex}. Read "core/X" below as "X", and "platform/android" as the recipe.
+\end{quote}
+
+\section{CLAUDE.md}\label{claudemd}
+
+\begin{quote}
+\textbf{SPLIT LAYOUT (2026-12-25).} archive\_engine is now three sibling repositories. Old path -\textgreater{} new path:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Old (single repo) & New \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{core/} (CMake, include, src), \texttt{platform/android/}, \texttt{scripts/}, \texttt{LICENSE} & \texttt{src\_ArchiveEngine/} (same relative paths) \\
+\texttt{core/fs/tests/*.cc} & \texttt{test\_ArchiveEngine/tests/*.cc} \\
+\texttt{ARC\_BUILD\_FS\_TESTS} option in \texttt{core/CMakeLists.txt} & removed; \texttt{test\_ArchiveEngine/CMakeLists.txt} builds the 4 tests and registers them with ctest (\texttt{arc\_paths\_test}, \texttt{arc\_walk\_test}, \texttt{arc\_media\_index\_test}, \texttt{arc\_list\_test}) \\
+\texttt{README.md}, \texttt{AGENTS.md}, \texttt{CLAUDE.md} & \texttt{doc\_ArchiveEngine/} \\
+\end{longtable}
+}
+
+Build + test: \texttt{cmake\ -S\ test\_ArchiveEngine\ -B\ build\ -G\ Ninja\ \&\&\ cmake\ -\/-build\ build\ \&\&\ ctest\ -\/-test-dir\ build}
+(finds the engine at \texttt{../src\_ArchiveEngine}; override with \texttt{-DARC\_SRC\_DIR=}). Consumers add only \texttt{src\_ArchiveEngine} as a
+submodule and \texttt{add\_subdirectory(core)}. The rest of this file keeps the old paths (historical).
+\end{quote}
+
+Guidance for Claude Code (claude.ai/code) working in this repository.
+
+\subsection{What this is}\label{what-this-is}
+
+\texttt{archive\_engine} is a set of \textbf{reusable native modules} shared by this
+workspace\textquotesingle s apps across Linux, Windows and Android. It is consumed only as a
+git submodule, never cloned side by side, and it is \texttt{add\_subdirectory}\textquotesingle d rather
+than published --- there is no packaging step between it and its consumers.
+
+Four modules, each independently switchable:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}llll@{}}
+\toprule\noalign{}
+Module & Target & What it is & Default \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{core/util} & \texttt{arc\_util} & md5, base64, filename sanitisation, \texttt{Result\textless{}T\textgreater{}}/\texttt{Error}, the logging macros & always \\
+\texttt{core/fs} & \texttt{arc\_fs} & \textbf{storage}: paths, layout, a walk that cannot throw, the media-index seam & ON \\
+\texttt{core/archive} & \texttt{arc\_archive} & libarchive extract/compress & ON \\
+\texttt{core/net} & \texttt{arc\_net} & libcurl HTTP + segmented downloader & OFF \\
+\texttt{core/tag} & \texttt{arc\_tag} & TagLib 2 read/write, cover art & OFF \\
+\end{longtable}
+}
+
+\texttt{net} and \texttt{tag} are OFF because they need a curl and a TagLib the consumer must
+already have in scope on desktop (see each one\textquotesingle s \texttt{CMakeLists.txt} --- they
+\texttt{FATAL\_ERROR} rather than silently fetching a second copy). On Android they
+cross-compile their own.
+
+\subsection{\texorpdfstring{The namespace is \texttt{arc}, and that is not cosmetic}{The namespace is arc, and that is not cosmetic}}\label{the-namespace-is-arc-and-that-is-not-cosmetic}
+
+Everything here is \texttt{arc::} and every target is \texttt{arc\_*}. It used to be \texttt{ae::} and
+\texttt{ae\_*} --- which is exactly what \textbf{\texttt{audio\_engine}} uses (\texttt{ae::AlsaSink},
+\texttt{ae::TpdfQuantizer}, targets \texttt{ae\_core}/\texttt{ae\_usb}/\texttt{ae\_flac}). Matrix\_Player links
+both. No exact collision existed at the time of the rename; \texttt{ae\_core} appearing
+on either side would have broken the build, and two \texttt{ae::Result} definitions
+would have been an ODR violation the linker resolves silently, picking one.
+
+Do not reintroduce the \texttt{ae} prefix here. \texttt{AE\_IFDIR}/\texttt{AE\_IFREG} in
+\texttt{core/archive/src/archive.cc} are \textbf{libarchive\textquotesingle s own} constants and stay.
+
+\subsection{\texorpdfstring{\texttt{core/} does no JNI, and that rule is load-bearing}{core/ does no JNI, and that rule is load-bearing}}\label{core-does-no-jni-and-that-rule-is-load-bearing}
+
+Stated at the top of \texttt{core/CMakeLists.txt}: platform-agnostic modules only, no
+platform SDK includes, no JNI. It is what lets every module here compile for a
+desktop with no SDK in sight, and what lets \texttt{core/fs}\textquotesingle s tests run without a
+device.
+
+Anything that genuinely needs a JVM lives in \texttt{platform/android/} and is
+\textbf{installed into} \texttt{core/} at runtime rather than compiled into it:
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{arc::fs::setPlatformDirs()} --- the app\textquotesingle s private directory, which carries the
+  package name and the user id and cannot be derived.
+\item
+  \texttt{arc::fs::setMediaIndexBackend()} --- MediaStore, which has no NDK API.
+\end{itemize}
+
+Both are pointers/values pushed in from outside. With neither supplied, \texttt{arc\_fs}
+still works: paths fall back to documented defaults, and \texttt{MediaIndex::available()}
+is false so callers walk the tree. \textbf{That is the desktop\textquotesingle s permanent state}, so
+the fallback is not an edge case --- it is the common path.
+
+\subsection{\texorpdfstring{\texttt{arc\_fs}, and the two things it exists to prevent}{arc\_fs, and the two things it exists to prevent}}\label{arc_fs-and-the-two-things-it-exists-to-prevent}
+
+\subsubsection{1. A walk that takes the process down}\label{1-a-walk-that-takes-the-process-down}
+
+\texttt{arc::fs::walk()} \textbf{cannot throw}. \texttt{std::filesystem}\textquotesingle s two-argument
+\texttt{recursive\_directory\_iterator} throws on an unreadable directory --- from the
+constructor \emph{and} from \texttt{operator++} --- and the call site that matters in practice
+is a detached scan thread with no \texttt{try}/\texttt{catch} anywhere above it. A permission
+change, a card pulled mid-scan, or a folder deleted underneath it killed the
+process.
+
+It uses an \textbf{explicit stack}, not the iterator, because the iterator\textquotesingle s
+\texttt{error\_code} overload gives no portable way to step \emph{past} the entry that
+failed: one bad directory would either abort or truncate the whole remaining
+walk. Here it costs exactly itself and is counted in \texttt{WalkStats::errors}.
+
+Do not "simplify" this back to \texttt{recursive\_directory\_iterator}.
+
+\subsubsection{2. A database behind FUSE}\label{2-a-database-behind-fuse}
+
+\texttt{arc::fs::Layout} splits \textbf{user data} (\texttt{home}/\texttt{config}/\texttt{data}) from \textbf{machine
+data} (\texttt{state}/\texttt{cache}). On Android the first group lives in shared storage,
+which since Android 11 is a FUSE mount where every metadata operation is a round
+trip through a userspace daemon; the second lives in the app\textquotesingle s private
+directory, real ext4 with nothing in the way and no permission attached.
+
+A SQLite database is the worst thing that can go in the first group and the
+thing an app is most tempted to put there. The split is in the \emph{type} rather
+than left to each caller\textquotesingle s judgement, which is the only reason it holds.
+
+Android also gets a real \texttt{home} directory at the top of shared storage, laid out
+like a Linux one (\texttt{.config/}, \texttt{.local/share/}) so path-building code stops
+needing to know the platform. It is visible in a file manager on purpose:
+everything under it belongs to the user, survives uninstall, and can be copied
+to another device.
+
+\subsubsection{User directories are read, not created}\label{user-directories-are-read-not-created}
+
+On Linux \texttt{layout()} resolves \texttt{music}, \texttt{downloads}, \texttt{pictures}, and \texttt{documents}
+from \texttt{\$XDG\_CONFIG\_HOME/user-dirs.dirs} (normally
+\texttt{\textasciitilde{}/.config/user-dirs.dirs}), with \texttt{\$HOME/Music}, \texttt{\$HOME/Downloads},
+\texttt{\$HOME/Pictures}, and \texttt{\$HOME/Documents} as the fallback when the file or a key
+is absent. That is also the fallback on a machine where \texttt{xdg-user-dirs} was
+never installed; the library never shells out to \texttt{xdg-user-dir}.
+
+\texttt{ensureLayout(l,\ LayoutScope::App)} creates only \texttt{state}, \texttt{cache}, \texttt{config}, and
+\texttt{data}. The user\textquotesingle s directories are created only by an explicit
+\texttt{LayoutScope::All}, because they are the user\textquotesingle s filing, not the app\textquotesingle s state.
+Opening a database must never leave empty \texttt{Music}/\texttt{Downloads}/\texttt{Pictures}/
+\texttt{Documents} folders in \texttt{\$HOME}.
+
+\subsubsection{\texorpdfstring{\texttt{ancestorsUpTo()}}{ancestorsUpTo()}}\label{ancestorsupto}
+
+The nearest-first ancestor chain up to a bound and one past it, refusing to
+climb when the bound is not an ancestor. It is the "find a companion tree
+without assuming how deep it sits" walk --- a downloader\textquotesingle s database, a manifest, a
+sidecar. It is here rather than in a consumer because the question is not about
+music, and because it is pure path arithmetic that opens nothing and can
+therefore be asserted exactly.
+
+\subsection{\texorpdfstring{\texttt{MediaIndex}: what it can and cannot tell you}{MediaIndex: what it can and cannot tell you}}\label{mediaindex-what-it-can-and-cannot-tell-you}
+
+One \texttt{ContentResolver.query()} returns every audio file\textquotesingle s path plus title,
+artist, albumArtist, album, genre, track, disc, year, duration and bitrate. It
+does \textbf{not} carry \texttt{sampleRate}, \texttt{channels} or \texttt{bitDepth} --- no media index
+does. Those fields exist on \texttt{MediaRecord}, are always 0, and are named rather
+than omitted so the gap is visible at the point where someone would assume
+otherwise.
+
+Consequence: an app that distinguishes 16/44.1 from 24/96 still opens files. It
+just no longer opens \emph{all} of them.
+
+Three outcomes and they are \textbf{not} the same value:
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lll@{}}
+\toprule\noalign{}
+Outcome & Means & Caller does \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+error & query refused (usually: no storage grant yet) & walk \\
+ok, empty & the index knows nothing under this root & walk \\
+ok, rows & usable & use it \\
+\end{longtable}
+}
+
+Collapsing "empty" into "error" (or either into "no music") is how a working
+library renders as an empty screen.
+
+\texttt{observe()} registers a \texttt{ContentObserver}. This replaces a directory watch and
+is not a stylistic choice: \textbf{inotify on a FUSE mount adds the watch successfully
+and then never fires}, so the failure is indistinguishable from a library
+nobody touched.
+
+\subsection{Java that ships as source}\label{java-that-ships-as-source}
+
+\texttt{platform/android/src/main/java/io/nava/archive\_engine/} is compiled by the
+consumer as an extra source directory, not published as an AAR. \texttt{MediaIndex.java}
+and \texttt{media\_index\_jni.cpp} must agree on two things by hand:
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{STRIDE\_STR} (6) and \texttt{STRIDE\_NUM} (7), the flat-array layout. The JNI side
+  \textbf{checks} the array lengths rather than trusting them.
+\item
+  The method signatures, which the JNI side looks up and verifies at install
+  time. A mismatch installs no backend and logs why, rather than crashing.
+\end{itemize}
+
+The class is reached through the \textbf{activity\textquotesingle s classloader}, never \texttt{FindClass()}:
+a native thread attached to the JVM gets the system loader, which cannot see
+classes packaged in the app, and the failure reads as the class being absent
+rather than unreachable.
+
+A consumer that does not want the libarchive wrapper should exclude
+\texttt{ArchiveEngine.java} --- its static block calls
+\texttt{System.loadLibrary("archive\_engine")}, which is not present unless the AAR is.
+
+\subsection{Build}\label{build}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\ExtensionTok{./scripts/linux/build.sh}          \CommentTok{\# smoke{-}builds core/ with its defaults}
+                                  \CommentTok{\# {-}\textgreater{} build/ (arc\_util, arc\_fs, arc\_archive)}
+\end{Highlighting}
+\end{Shaded}
+
+Standalone is a compile check, not how consumers use it --- they
+\texttt{add\_subdirectory(core)} with their own module flags. \texttt{core/net} and \texttt{core/tag}
+are OFF here because a desktop has no curl/TagLib target in scope.
+
+Two things in \texttt{core/archive/CMakeLists.txt} are worth not undoing: the
+cross-compile arguments are inside \texttt{if(ANDROID)} (passing an empty
+\texttt{-DCMAKE\_TOOLCHAIN\_FILE=} is \emph{not} the same as not passing it --- CMake reads it
+as "a toolchain was requested" and fails), and \texttt{CMAKE\_POLICY\_VERSION\_MINIMUM=3.5}
+is required because libarchive 3.7.4 still declares
+\texttt{cmake\_minimum\_required(2.8.12)}, which CMake 4 refuses.
+
+\subsection{Tests}\label{tests}
+
+\texttt{arc\_fs} has three; the rest of the repo has none. Convention matches the
+workspace: plain \texttt{assert()}, \texttt{\#undef\ NDEBUG} in the source, no framework,
+Debug-only, run directly.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\FunctionTok{cmake} \AttributeTok{{-}S}\NormalTok{ core }\AttributeTok{{-}B}\NormalTok{ build\_test }\AttributeTok{{-}G}\NormalTok{ Ninja }\AttributeTok{{-}DCMAKE\_BUILD\_TYPE}\OperatorTok{=}\NormalTok{Debug }\DataTypeTok{\textbackslash{}}
+      \AttributeTok{{-}DARC\_BUILD\_ARCHIVE}\OperatorTok{=}\NormalTok{OFF }\AttributeTok{{-}DARC\_BUILD\_FS\_TESTS}\OperatorTok{=}\NormalTok{ON}
+\FunctionTok{cmake} \AttributeTok{{-}{-}build}\NormalTok{ build\_test}
+\ExtensionTok{./build\_test/fs/paths\_test}        \CommentTok{\# layout, join/normalize/isAncestor, ancestorsUpTo}
+\ExtensionTok{./build\_test/fs/walk\_test}         \CommentTok{\# prune, permission{-}denied, symlink loop, no{-}throw}
+\ExtensionTok{./build\_test/fs/media\_index\_test}  \CommentTok{\# the backend seam, and its three outcomes}
+\end{Highlighting}
+\end{Shaded}
+
+\texttt{walk\_test} skips its unreadable-directory case when run as root and says so.
+
+\subsection{Consumers}\label{consumers}
+
+\begin{verbatim}
+streamer -> first_party/KawusapiCC -> engine/archive_engine   (arc_util, arc_net, arc_tag)
+Matrix_Player -> framework/archive_engine                     (arc_fs)
+\end{verbatim}
+
+Two levels of nesting on the streamer side, so a change here needs the pin
+advanced in \texttt{KawusapiCC} and then in \texttt{streamer}. \textbf{Push in submodule order} ---
+this repo, then \texttt{KawusapiCC}, then \texttt{streamer} --- or a fresh recursive clone
+points at a gitlink the remote does not have.
+
+\subsection{Committing}\label{committing}
+
+Use \texttt{./git\_wrapper}, never plain \texttt{git\ commit}/\texttt{git\ push}. It forces
+author/committer to \texttt{nava\ \textless{}nava@noreply.com\textgreater{}}, strips \texttt{Co-Authored-By:} and
+"Generated with" trailers, and pushes submodules before the parent. Do not add
+those trailers here.
+
+\subsection{Known gaps}\label{known-gaps}
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{archive\_extract()} treats any non-\texttt{ARCHIVE\_OK} header return as end of
+  archive, so a truncated archive extracts "successfully"
+  (\texttt{core/archive/src/archive.cc}).
+\item
+  \texttt{archive\_compress()} logs and continues when a member file cannot be opened,
+  writing a zero-length entry rather than failing.
+\item
+  \texttt{Result\textless{}T\textgreater{}::value()} only \texttt{assert()}s, so reading an error \texttt{Result} is UB
+  under \texttt{NDEBUG} rather than a throw.
+\item
+  Every vendored dependency is fetched by URL at configure time with \textbf{no
+  checksum}.
+\item
+  The MediaStore backend has \textbf{never run on hardware}. It compiles for all
+  three ABIs in Matrix\_Player and its logic is exercised on the desktop through
+  a fake backend (\texttt{Matrix\_Player/core/tests/scan\_source\_test.cc}); nothing more
+  is claimed.
+\end{itemize}
+
+\end{document}
