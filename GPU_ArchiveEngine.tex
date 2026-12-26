@@ -1,0 +1,31 @@
+% SPDX-License-Identifier: AGPL-3.0-only
+\DocumentMetadata{lang=en}
+\documentclass[mode=man,lang=en,floats=intext]{apa7x}
+\usepackage{fvextra}
+\title{GPU Viability of vulkan\_archive: archive\_engine}
+\shorttitle{GPU viability of vulkan\_archive: archive\_engine}
+\author{Nerio Alvaro Valdez Arroyo}
+\affiliation{Minervarr}
+\authornote{disclosures={No conflict of interest. Measurements and proofs were produced with the help of an AI assistant (Claude) and checked by running the code on an Intel UHD (TGL GT1) and an NVIDIA RTX 3050 Laptop GPU.}}
+\keywords{GPU, Vulkan, viability, Amdahl, Lean 4}
+\begin{abstract}
+We walked the calculations of archive\_engine (MD5, CRC-32, deflate/inflate, password and signature hashing) and judged each for GPU execution. None is viable: the CRC-32 of zlib-ng runs at 20 to 68 GB/s on one CPU thread, faster than the PCIe copy (6 to 8 GB/s measured), MD5 is used only on short strings one at a time, and deflate is a serial bit-stream. No GPU code was written; this is the measured reason.
+\end{abstract}
+\begin{document}
+\maketitle
+We walked the source of vulkan\_archive: archive\_engine (the matching src repository) and classified each calculation. Arithmetic intensity, data dependencies, typical input size and copy cost decide: the machine measures 8.1 GB/s upload and 6.3 GB/s download on the RTX and 2.4 and 2.3 GB/s on the Intel GPU, so a calculation that the CPU does faster than these rates cannot win.
+\section{Viability}
+\begin{apatable}{Candidates and Verdict}{tab:c}
+\footnotesize
+\begin{tabular}{@{}p{3.6cm}p{2.6cm}p{8.4cm}@{}}\toprule
+\textbf{Calculation} & \textbf{Verdict} & \textbf{Reason (measured)} \\ \midrule
+MD5 (API signatures, passwords) & NOT VIABLE & Inputs of tens of bytes, one call at a time; a launch costs more than the whole hash. CPU 0.87 GB/s per thread. \\
+CRC-32 of file data & NOT VIABLE & CPU 20 to 68 GB/s (zlib-ng, carry-less multiply) is above the bus: the copy alone loses. \\
+deflate / inflate & NOT VIABLE & Bit-serial, each symbol depends on the previous one; no parallel decomposition without changing the format. \\
+archive index and path logic & NOT VIABLE & Branching, small data, no arithmetic intensity. \\
+\bottomrule
+\end{tabular}
+\end{apatable}
+\section{Result}
+Amdahl ceiling: for the hashes the achievable speed-up is below 1 (the transfer exceeds the CPU time), so the candidate set is empty and nothing was implemented or reverted.
+\end{document}
