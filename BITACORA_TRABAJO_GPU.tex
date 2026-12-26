@@ -21,27 +21,74 @@ The engine lives in three repositories: src-archive-engine (the essential code),
 \footnotesize
 \begin{tabular}{@{}p{1.3cm}p{1.9cm}p{11.4cm}@{}}\toprule
 \textbf{Commit} & \textbf{Date} & \textbf{Message} \\ \midrule
+\texttt{82276d5} & 2026-12-26 & md5: step table (four 16-step loops, index table); same digests, 1.36x faster \\
+\texttt{6e25568} & 2026-12-26 & base64: pointer writes and four-character fast path, same output (x2.3 encode, x4.1 decode); reference test \\
 \bottomrule
 \end{tabular}
 \end{apatable}
+\subsection{Files changed}
+\begin{itemize}
+\item \texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}base64.cc}
+\item \texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}md5.cc}
+\end{itemize}
 \section{Repository test-archive-engine}
 \subsection{Commits of the session}
 \begin{apatable}{Commits of test-archive-engine}{tab:test}
 \footnotesize
 \begin{tabular}{@{}p{1.3cm}p{1.9cm}p{11.4cm}@{}}\toprule
 \textbf{Commit} & \textbf{Date} & \textbf{Message} \\ \midrule
+\texttt{cba3d65} & 2026-12-26 & Lean model of base64 and md5, md5/base64 test against it, md5 oracle and benchmark \\
+\texttt{40c762d} & 2026-12-26 & base64: pointer writes and four-character fast path, same output (x2.3 encode, x4.1 decode); reference test \\
+\texttt{7d54ac3} & 2026-12-26 & base64 decode fast path proved equal to the original loop in Lean 4 \\
 \bottomrule
 \end{tabular}
 \end{apatable}
+\subsection{Files added}
+\begin{itemize}
+\item \texttt{lean/\allowbreak{}.gitignore}
+\item \texttt{lean/\allowbreak{}ArchiveProofs.lean}
+\item \texttt{lean/\allowbreak{}Vectors.lean}
+\item \texttt{lean/\allowbreak{}lake-manifest.json}
+\item \texttt{lean/\allowbreak{}lakefile.toml}
+\item \texttt{lean/\allowbreak{}lean-toolchain}
+\item \texttt{tests/\allowbreak{}base64\_reference.hh}
+\item \texttt{tests/\allowbreak{}md5\_base64\_test.cc}
+\item \texttt{tests/\allowbreak{}md5\_bench.cc}
+\item \texttt{tests/\allowbreak{}md5\_reference.cc}
+\item \texttt{tests/\allowbreak{}md5\_vectors.inc}
+\end{itemize}
+\subsection{Files changed}
+\begin{itemize}
+\item \texttt{CMakeLists.txt}
+\end{itemize}
 \section{Repository doc-archive-engine}
 \subsection{Commits of the session}
 \begin{apatable}{Commits of doc-archive-engine}{tab:doc}
 \footnotesize
 \begin{tabular}{@{}p{1.3cm}p{1.9cm}p{11.4cm}@{}}\toprule
 \textbf{Commit} & \textbf{Date} & \textbf{Message} \\ \midrule
+\texttt{4fd1f25} & 2026-12-26 & APA 7 audit and formal verification report \\
+\texttt{438047d} & 2026-12-26 & audit report: no PDF tagging (tables span pages) \\
+\texttt{32361a7} & 2026-12-26 & GPU viability report (APA 7) \\
+\texttt{c2c4733} & 2026-12-26 & GPU report: calculation-level classification with file and line, byte-map proxy benchmark, epub verdict corrected \\
+\texttt{81627cb} & 2026-12-26 & GPU report: measured CPU cost and callers of base64 and sRGB conversion (Amdahl ceiling 1) \\
+\texttt{8634f81} & 2026-12-26 & GPU inventory: every function of the engine with file, line and class; report section \\
+\texttt{d739105} & 2026-12-26 & GPU inventory: 280 more loop functions reviewed by hand; EQ variants reclassified \\
+\texttt{6d90c0b} & 2026-12-26 & base64: pointer writes and four-character fast path, same output (x2.3 encode, x4.1 decode); reference test \\
+\texttt{bd82dcb} & 2026-12-26 & base64 decode fast path proved equal to the original loop in Lean 4 \\
+\texttt{a19e431} & 2026-12-26 & GPU inventory: 122 scalar arithmetic helpers reviewed by hand (582 functions reviewed in all) \\
+\texttt{45bf9ba} & 2026-12-26 & Work log of the 2026-12-26 session: commits, files, tests, proofs, decisions \\
 \bottomrule
 \end{tabular}
 \end{apatable}
+\subsection{Files added}
+\begin{itemize}
+\item \texttt{AUDITORIA\_ArchiveEngine.tex}
+\item \texttt{BITACORA\_TRABAJO\_GPU.tex}
+\item \texttt{GPU\_ArchiveEngine.tex}
+\item \texttt{GPU\_INVENTARIO.csv}
+\item \texttt{refs.bib}
+\end{itemize}
 \section{How to Reproduce}
 Build and run from a build directory under /home/nerio/pkg\_t30 (never in /tmp): \texttt{cmake -S test-archive-engine -B build \&\& cmake --build build \&\& ctest --test-dir build}. The optional GPU tests need the sibling src-vulkan-compute-engine and glslc (or slangc for the font engine); they skip with exit code 77 without a Vulkan device. The Lean proofs are in test-archive-engine/lean (\texttt{lake build}); they contain no sorry.
 \section{What Is Proved and What Is Not}
