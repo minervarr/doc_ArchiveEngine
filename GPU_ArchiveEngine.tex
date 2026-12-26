@@ -28,4 +28,25 @@ archive index and path logic & NOT VIABLE & Branching, small data, no arithmetic
 \end{apatable}
 \section{Result}
 Amdahl ceiling: for the hashes the achievable speed-up is below 1 (the transfer exceeds the CPU time), so the candidate set is empty and nothing was implemented or reverted.
+\section{Classification of Every Calculation}
+Each row is a calculation of the audit with its file and line. Intensity is the arithmetic per byte moved; the copy rates are those measured above.
+\begin{apatable}{Calculation-Level Classification}{tab:l}
+\footnotesize
+\begin{tabular}{@{}p{4.0cm}p{3.0cm}p{2.2cm}p{5.4cm}@{}}\toprule
+\textbf{Where} & \textbf{Calculation} & \textbf{Class} & \textbf{Justification} \\ \midrule
+\texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}md5.cc:7-18, 116-119} & \texttt{to\_\allowbreak{}hex}, \texttt{md5\_\allowbreak{}hex}: nibble to ASCII & NOT VIABLE & 16 nibbles per digest. \\
+\texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}md5.cc:21-39} & MD5 constant tables (shifts, floor of 2\textasciicircum{}32 |sin(i+1)|) & NOT VIABLE & 64-word read-only table. \\
+\texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}md5.cc:41-83} & \texttt{rotl}, \texttt{process\_\allowbreak{}block}: the 64 steps & NOT VIABLE & 64 dependent steps per 64-byte block and blocks chain; parallel only across independent messages, but callers hash one string of tens of bytes. CPU 0.87 GB/s per thread. \\
+\texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}md5.cc:85-114} & \texttt{md5}: padding and 64-bit length & NOT VIABLE & Padding, once per message. \\
+\texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}base64.cc:11-23} & alphabet and reverse table & NOT VIABLE & 64-entry table. \\
+\texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}base64.cc:25-56} & \texttt{base64\_\allowbreak{}encode} & NOT VIABLE & Independent 3-byte groups but about 1 operation per byte and used on short tokens: transfer-bound, as the byte-map proxy. \\
+\texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}base64.cc:58-80} & \texttt{base64\_\allowbreak{}decode} & NOT VIABLE & As encode: short inputs, transfer-bound. \\
+\texttt{core/\allowbreak{}util/\allowbreak{}src/\allowbreak{}sanitize.cc:7-54} & \texttt{sanitize\_\allowbreak{}filename} & NOT VIABLE & String rules on a file name under 256 bytes. \\
+\texttt{core/\allowbreak{}fs/\allowbreak{}src/\allowbreak{}*.cc} & paths, walk, volumes, media index & NOT VIABLE & System calls and disk, not arithmetic. \\
+\texttt{core/\allowbreak{}net/\allowbreak{}src/\allowbreak{}http.cc} & HTTP download & NOT VIABLE & Network wrapper (libcurl). \\
+\texttt{core/\allowbreak{}archive/\allowbreak{}src/\allowbreak{}archive.cc} & archive read and write & NOT VIABLE & libarchive codecs are bit-serial. \\
+\texttt{core/\allowbreak{}tag/\allowbreak{}src/\allowbreak{}tag.cc} & audio tags & NOT VIABLE & TagLib wrapper, small metadata. \\
+\bottomrule
+\end{tabular}
+\end{apatable}
 \end{document}
