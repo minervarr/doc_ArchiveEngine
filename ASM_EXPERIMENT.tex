@@ -1,0 +1,56 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\title{ArchiveEngine: hand-written x86-64 assembly against intrinsics}
+\date{2026-12-27}
+\begin{document}
+\maketitle
+\section{Method}
+Every x86-64 kernel that \texttt{src\_ArchiveEngine} implements with intrinsics has a GAS (Intel syntax, SysV ABI) twin in
+\texttt{test\_ArchiveEngine/asm/*.S}. The twins are outside the default build (\texttt{-DARC\_ASM\_EXPERIMENT=ON}) and no
+\texttt{.S} file is in any \texttt{src\_} repo; \texttt{src\_ArchiveEngine} was not modified by this experiment.
+
+\textbf{Correctness} (\texttt{arc\_asm\_test}): output and returned count identical to the intrinsic kernel and to the scalar
+reference, for every length 0--400 (base64 encode), 0--600 with invalid, whitespace and non-ASCII variants (decode), 0--300 (sanitize),
+FIPS known answers and lengths 0--300 (SHA-1, SHA-256), RFC-style MD5 lengths around the block boundaries with random message
+mixes, 2000 random raw compress states, and guard bytes after every output buffer. Seven deliberate one-constant mutations of the
+\texttt{.S} files were all detected (364 to 3631 failures each).
+
+\textbf{Speed} (\texttt{arc\_asm\_bench}, Release \texttt{-O3}): same buffers, same process, median of 11 repetitions of at least 40 ms,
+i7-11800H (AVX2, AVX-512 VBMI, SHA-NI), MB/s.
+
+\section{Results}
+\begin{tabular}{llrrrl}
+\toprule
+kernel & size & intrinsics & assembly & ratio & $\ge 1.10$? \\
+\midrule
+hex AVX2 & 1 KiB / 64 KiB / 4 MiB & 25506/26717/17032 & 25029/27517/17434 & 0.98/1.03/1.02 & no \\
+SHA-256 (SHA-NI) & 64 B / 1 KiB / 4 MiB & 1666/1862/1900 & 1797/1931/1938 & 1.08/1.04/1.02 & no \\
+SHA-1 (SHA-NI) & 64 B / 1 KiB / 4 MiB & 2023/2182/2191 & 2036/2202/2212 & 1.01/1.01/1.01 & no \\
+base64 encode AVX2 & 1 KiB / 64 KiB / 4 MiB & 16877/20550/20308 & 16831/20611/20333 & 1.00/1.00/1.00 & no \\
+base64 decode AVX2 & 1 KiB / 64 KiB / 4 MiB & 21057/23222/22716 & 20748/22922/22387 & 0.99/0.99/0.99 & no \\
+sanitize AVX2 & 128 B / 4 KiB / 64 KiB & 17447/33241/31159 & 18045/33082/32177 & 1.03/0.99/1.03 & no \\
+base64 encode AVX-512 & 1 KiB / 64 KiB / 4 MiB & 61517/41842/22365 & 49623/41431/22577 & 0.81/0.99/1.01 & no (slower at 1 KiB) \\
+base64 decode AVX-512 & 1 KiB / 64 KiB / 4 MiB & 48925/44427/30834 & 48688/44340/30860 & 1.00/1.00/1.00 & no \\
+MD5 compress $\times 8$ AVX2 & one block per lane & 4336 & 5309 & \textbf{1.22} & \textbf{yes} \\
+MD5 \texttt{md5\_many} AVX2 & 256 $\times$ 4 KiB & 4128 & 4628 & \textbf{1.12} & \textbf{yes} \\
+MD5 compress $\times 16$ AVX-512 & one block per lane & 13889 & 17165 & \textbf{1.24} & \textbf{yes} \\
+MD5 \texttt{md5\_many} AVX-512 & 256 $\times$ 4 KiB & 9718 & 11027 & \textbf{1.14} & \textbf{yes} \\
+\bottomrule
+\end{tabular}
+
+Three repeated runs of the MD5 and the 1 KiB AVX-512 encode rows differ by under 0.01 in the ratio.
+
+\section{Conclusion per kernel}
+\begin{itemize}
+\item hex, SHA-256, SHA-1, base64 encode/decode (AVX2 and AVX-512 decode) and sanitize: hand assembly does \emph{not} beat the
+ intrinsics by 1.10$\times$. The compiler already emits the same instruction sequence; they are memory-bandwidth or
+ instruction-throughput bound and the difference is noise (within about 3\%).
+\item base64 encode AVX-512 at 1 KiB: assembly is slower (0.81$\times$); the intrinsic code keeps the loop in registers better.
+\item MD5 multi-buffer (AVX2 and AVX-512): assembly \emph{does} beat the intrinsics, by 1.12--1.14$\times$ end to end and
+ 1.22--1.24$\times$ on the core. The reason is the 64-step chain: the compiler spills round state and constants, the hand version
+ keeps state in four registers and broadcasts each constant from memory.
+\end{itemize}
+Decision: no assembly is moved into \texttt{src\_}. The MD5 gain is real but modest and platform specific; the intrinsic code
+stays the single maintained implementation, and the assembly remains here as evidence and as a drop-in option.
+\end{document}
