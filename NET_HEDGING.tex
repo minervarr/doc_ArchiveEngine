@@ -1,0 +1,42 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\title{arc\_net: hedged tail chunks for segmented downloads}
+\date{2026-12-27}
+\begin{document}
+\maketitle
+
+\section*{Problem}
+The CDN throttles per connection, and some connections are much slower than others. In the segmented
+download each connection takes 2~MiB chunks from a shared queue, so the file finishes when the slowest connection
+finishes its last chunk. One slow connection holding a late chunk delays everything.
+
+\section*{Change}
+\texttt{Options::hedge\_stragglers} (default on). When every chunk is claimed, an idle connection requests the
+unfinished part (at least 256~KiB) of the in-flight chunk with the most bytes missing. Both connections write
+the same bytes at the same offsets; per chunk an atomic \emph{covered} offset records the contiguous prefix on disk,
+only uncovered bytes are written, and the progress counter receives exactly the delta. Whichever connection finishes
+first ends the other (benign abort). A failed hedge is not an error of the download. A connection that itself
+received the last byte is not aborted, so keep-alive connections are reused (verified: 4 connections for 97 requests).
+\texttt{Options::chunk\_bytes} (default 2~MiB) exposes the chunk size.
+
+\section*{Measurement}
+Local server modelling the CDN (\texttt{test\_ArchiveEngine/tools/net\_sim}): 8~MB/s per fast connection, 0.5~MB/s per slow one,
+fraction \emph{p} of slow connections, 48~MB file, 16 seeds, median / worst seconds. Parallel runs are noisy.
+\begin{center}
+\begin{tabular}{llrr}
+p slow & connections & original & with hedging\\\hline
+0.10 & 4 & 1.78 / 4.13 & 1.78 / 3.34\\
+0.10 & 8 & 4.70 / 5.27 & 1.51 / 5.00\\
+0.25 & 4 & 4.13 / 8.35 & 2.55 / 5.86\\
+0.25 & 8 & 5.27 / 8.51 & 4.70 / 5.27\\
+0.50 & 4 & 4.13 / 25.25 & 3.34 / 25.25
+\end{tabular}
+\end{center}
+No case was slower in median; no output file differed from the source (\texttt{cmp}). Chunks of 256--1024~KiB gave no
+consistent gain and cost more requests, so 2~MiB stays.
+
+\section*{Not done}
+Adaptive connection count (IDM style) was not implemented: with the simulator the connection count is set by the caller
+and a model of the real CDN is missing, so it would add code without evidence. Assembly is not useful here
+(loopback 2.7--3.4~GB/s, the network is the limit).
+\end{document}
