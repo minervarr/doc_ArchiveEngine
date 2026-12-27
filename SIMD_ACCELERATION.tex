@@ -1,0 +1,66 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage[margin=2.2cm]{geometry}\usepackage{enumitem}\usepackage{booktabs}
+\newcommand{\code}[1]{\texttt{#1}}
+\title{ArchiveEngine --- SIMD and hardware-crypto acceleration of \code{arc\_util}}\author{Doc\_ArchiveEngine}\date{2026-12-27}
+\begin{document}\maketitle
+
+\section{Rule}
+An accelerated path exists only if (1) it returns \emph{exactly} the bytes the scalar path returns, proved by \code{test\_ArchiveEngine/tests/simd\_test.cc} for every ISA the machine offers, and (2) it is at least $1.5\times$ faster than scalar at a realistic input size, measured by \code{arc\_simd\_bench}. A path that fails (2) is deleted, not kept ``because it is SIMD''.
+
+\section{How it is built}
+\begin{itemize}[nosep]
+\item \code{include/arc/cpu.hh}: \code{Isa} (Scalar, Avx2, Avx512, Neon), \code{isa\_available}, \code{isa\_active}, \code{isa\_force}, \code{isa\_reset}, \code{isa\_has\_sha}. Automatic choice is the best ISA the CPU offers; \code{isa\_force} pins one (tests, benchmarks, bug reports).
+\item \code{util/src/simd/kernels.hh}: a table of function pointers; a null entry means ``use the scalar code''. Tables are layered: AVX-512 inherits AVX2, which inherits scalar. SHA instructions are a CPU feature of their own (SHA-NI, ARMv8 SHA1/SHA2), probed separately and overlaid on the level that has them.
+\item One translation unit per ISA: \code{x86\_avx2.cc}, \code{x86\_avx512.cc}, \code{x86\_sha.cc}, \code{arm\_neon.cc}. Every function carries \code{\_\_attribute\_\_((target(...)))}; the build adds no \code{-mavx2}, so one binary runs on any CPU and the dispatcher decides. On a CPU/compiler that cannot build a TU, the TU compiles to an empty table.
+\item \code{md5\_multi.inc}: the multi-buffer MD5 body, included by the AVX2 (8 lanes), AVX-512 (16 lanes, \code{vpternlogd}) and NEON (4 lanes) units, each defining its own vector macros and 32-bit transpose. Lanes that finish take the next input, so inputs of different sizes keep the lanes busy.
+\item Short inputs skip the kernel (\code{base64\_encode} under 28 bytes, \code{sanitize} under 32, \ldots): the call overhead would cost more than it saves.
+\end{itemize}
+
+\section{What is accelerated, and what is deliberately not}
+\begin{center}\begin{tabular}{@{}lll@{}}\toprule
+operation & x86-64 & AArch64\\\midrule
+base64 encode / decode & AVX2; AVX-512 VBMI (\code{vpermb}, \code{vpmultishiftqb}) & NEON (\code{vld3q}, \code{vqtbl4q})\\
+hex & AVX2 & NEON\\
+sanitize\_filename & AVX2 (nibble tables) & NEON\\
+md5\_many (new API) & AVX2 8 lanes; AVX-512 16 lanes & NEON 4 lanes\\
+sha256, sha1 (new, replace 6 private copies) & SHA-NI & ARMv8 SHA1/SHA2\\\bottomrule
+\end{tabular}\end{center}
+\begin{itemize}[nosep]
+\item \textbf{Single-stream md5 stays scalar.} MD5 is a strictly serial chain of 64 dependent steps; no instruction computes it (unlike SHA-NI for SHA-1/256) and SIMD has nothing to run in parallel inside one message. A hand-tuned scalar x86-64 assembly version is known to be about 10--15\% faster than the current C++, nowhere near the $1.5\times$ bar, so no assembly file is added. The acceleration is \code{md5\_many}: many independent messages at once.
+\item \code{fs} (directory walk), \code{net} (libcurl) and \code{archive} (libarchive) are bound by system calls, the network or a third-party library; SIMD does not apply. libarchive already uses its own optimised zlib/bzip2/lzma.
+\item Assembly: intrinsics compile to the same instructions as hand-written assembly with better scheduling and portability across GCC and Clang, so they are used first. A \code{.S} file is added only where intrinsics cannot reach the goal; none was needed here.
+\end{itemize}
+
+\section{Measured results}
+Intel Core i7-11800H (AVX2, AVX-512 F/BW/VL/VBMI, SHA-NI), GCC 16, \code{-O2}, throughput in MB/s, \code{arc\_simd\_bench}. Ratio = to scalar.
+\begin{center}\begin{tabular}{@{}lrrrrr@{}}\toprule
+operation & size & scalar & AVX2 & AVX-512 & ratio best\\\midrule
+base64 encode & 1 KiB & 2337 & 12635 & 24941 & 10.7\\
+base64 encode & 64 KiB & 2331 & 16313 & 26045 & 11.2\\
+base64 decode & 1 KiB & 2144 & 15013 & 24357 & 11.4\\
+base64 decode & 64 KiB & 2246 & 21013 & 36420 & 16.2\\
+hex & 1 KiB & 1622 & 16193 & (AVX2) & 10.0\\
+sanitize\_filename & 128 B & 4067 & 6627 & (AVX2) & 1.6\\
+sanitize\_filename & 255 B & 4748 & 11003 & (AVX2) & 2.3\\
+md5\_many & 64 B $\times$ many & 435 & 1813 & 3743 & 8.6\\
+md5\_many & 4 KiB $\times$ many & 861 & 4101 & 9619 & 11.2\\
+sha256 & 4 KiB & 311 & 1857 & (SHA-NI) & 6.0\\
+sha256 & 1 MiB & 316 & 1904 & (SHA-NI) & 6.0\\
+sha1 & 4 KiB & 248 & 2150 & (SHA-NI) & 8.7\\
+sha1 & 1 MiB & 251 & 2194 & (SHA-NI) & 8.7\\\bottomrule
+\end{tabular}\end{center}
+Where the gain is small: names shorter than about 100 bytes gain little in \code{sanitize\_filename} (the cost is the string allocation, not the loop), and inputs under 28--32 bytes use the scalar path (ratio 1.00). Single-stream md5 is unchanged at about 875 MB/s.
+
+\section{What was and was not verified on AArch64}
+The NEON and ARMv8-SHA kernels were compiled with the Android NDK (clang, \code{aarch64-linux-android30}, static) and run under \code{qemu-aarch64}: they are byte-identical to scalar on the full corpus, including the known-answer vectors. \textbf{Speed on ARM was not measured}: qemu emulates the instructions, so its timings say nothing about a real core. Expect the same direction as x86 (NEON byte shuffles and the SHA instructions are the right tools), but the $1.5\times$ figure must be confirmed on a phone: run \code{arc\_simd\_bench} from the Android example.
+
+\section{Tests and evidence}
+\begin{itemize}[nosep]
+\item \code{simd\_test}: corpus of arbitrary lengths $0..300$ and up to 1~MiB, a foreign byte at the 1st, 2nd, 32nd, 33rd, 64th, 65th\ldots position for all 256 byte values (decoder and sanitiser), MIME-wrapped base64, md5 boundaries around the 55/56/63/64 padding rule, batch sizes 0..40, SHA streaming with odd chunk sizes, and the FIPS known answers. Compared per ISA against scalar, and md5 against the independent pre-optimisation implementation (\code{md5\_reference.cc}).
+\item Mutation check: changing one constant of the AVX2 decoder makes the test fail with 1379 mismatches, so the test does exercise the kernels.
+\item AddressSanitizer and UndefinedBehaviorSanitizer (clang) run the whole test with no report; the kernels read only inside the input range (28/32/48/64-byte guards, overlapped last window instead of reading past the end).
+\end{itemize}
+
+\section{How to add a kernel}
+Write the scalar reference first in the public function; add a pointer to \code{Kernels}; write the kernel in the ISA unit with \code{ARC\_TARGET}; return the number of input bytes consumed so the scalar code finishes the tail; extend \code{simd\_test} and \code{simd\_bench}; keep it only if the ratio reaches $1.5$.
+\end{document}
