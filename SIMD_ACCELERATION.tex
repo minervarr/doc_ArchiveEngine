@@ -13,7 +13,7 @@ An accelerated path exists only if (1) it returns \emph{exactly} the bytes the s
 \item \code{util/src/simd/kernels.hh}: a table of function pointers; a null entry means ``use the scalar code''. Tables are layered: AVX-512 inherits AVX2, which inherits scalar. SHA instructions are a CPU feature of their own (SHA-NI, ARMv8 SHA1/SHA2), probed separately and overlaid on the level that has them.
 \item One translation unit per ISA: \code{x86\_avx2.cc}, \code{x86\_avx512.cc}, \code{x86\_sha.cc}, \code{arm\_neon.cc}. Every function carries \code{\_\_attribute\_\_((target(...)))}; the build adds no \code{-mavx2}, so one binary runs on any CPU and the dispatcher decides. On a CPU/compiler that cannot build a TU, the TU compiles to an empty table.
 \item \code{md5\_multi.inc}: the multi-buffer MD5 body, included by the AVX2 (8 lanes), AVX-512 (16 lanes, \code{vpternlogd}) and NEON (4 lanes) units, each defining its own vector macros and 32-bit transpose. Lanes that finish take the next input, so inputs of different sizes keep the lanes busy.
-\item Short inputs skip the kernel (\code{base64\_encode} under 28 bytes, \code{sanitize} under 32, \ldots): the call overhead would cost more than it saves.
+\item Short inputs skip the kernel (\code{base64\_encode} under 28 bytes, \code{sanitize} under 128, \ldots): the call overhead would cost more than it saves.
 \end{itemize}
 
 \section{What is accelerated, and what is deliberately not}
@@ -49,7 +49,7 @@ sha256 & 1 MiB & 316 & 1904 & (SHA-NI) & 6.0\\
 sha1 & 4 KiB & 248 & 2150 & (SHA-NI) & 8.7\\
 sha1 & 1 MiB & 251 & 2194 & (SHA-NI) & 8.7\\\bottomrule
 \end{tabular}\end{center}
-Where the gain is small: names shorter than about 100 bytes gain little in \code{sanitize\_filename} (the cost is the string allocation, not the loop), and inputs under 28--32 bytes use the scalar path (ratio 1.00). Single-stream md5 is unchanged at about 875 MB/s.
+Where the gain is small: names shorter than about 100 bytes gain little in \code{sanitize\_filename} (the cost is the string allocation, not the loop), and inputs under the gates (base64 28/32 bytes, hex 16, sanitize 128) use the scalar path (ratio 1.00), the gates being the smallest sizes where the kernel measured at least 1.5 times faster. Single-stream md5 is unchanged at about 875 MB/s.
 
 \section{What was and was not verified on AArch64}
 The NEON and ARMv8-SHA kernels were compiled with the Android NDK (clang, \code{aarch64-linux-android30}, static) and run under \code{qemu-aarch64}: they are byte-identical to scalar on the full corpus, including the known-answer vectors. \textbf{Speed on ARM was not measured}: qemu emulates the instructions, so its timings say nothing about a real core. Expect the same direction as x86 (NEON byte shuffles and the SHA instructions are the right tools), but the $1.5\times$ figure must be confirmed on a phone: run \code{arc\_simd\_bench} from the Android example.
