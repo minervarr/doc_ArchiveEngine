@@ -1,0 +1,33 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\title{arc\_json: own JSON DOM replacing nlohmann/json}
+\date{2026-12-27}
+\begin{document}
+\maketitle
+
+\section*{What}
+\texttt{src\_ArchiveEngine/json} (\texttt{arc\_json}): strict RFC 8259 parser, serializer and typed accessors
+(\texttt{get<T>}, optional, vector, shared\_ptr, ADL \texttt{from\_json}). It replaces the vendored 25\,000-line
+nlohmann/json in KobuzapiLib and Streamer (model adapters, login response, API error body, history import/export,
+album and artist extras).
+
+\section*{Decisions}
+\begin{itemize}
+\item Objects keep insertion order; a repeated key resolves to the last one; \texttt{dump()} writes keys sorted (same bytes as nlohmann for the history export).
+\item Strings are validated as UTF-8 (no overlongs, surrogates, or $>$U+10FFFF); \texttt{\textbackslash u} surrogate pairs are required to be well formed.
+\item Integers that fit int64 stay exact; everything else is a double. A number that overflows to infinity is rejected.
+\item Nesting is limited to 512 levels, so hostile input cannot overflow the stack.
+\item \texttt{value(key, fallback)} returns the fallback for an absent, null or mistyped member (nlohmann throws on null/mistyped).
+\end{itemize}
+
+\section*{Verification}
+\texttt{test\_ArchiveEngine/tests/json\_test.cc} uses nlohmann only as the oracle: a fixed corpus of valid and
+invalid documents, typed-access checks, and a fuzz of 20\,000 random documents plus 60\,000 byte-level mutations.
+Accept/reject decisions and dumped bytes agree in every case (33\,300 checks, 0 failed). One known difference:
+nlohmann stops reading at an embedded NUL byte and accepts the text before it; arc\_json rejects it, which is the
+standard behaviour. The Streamer history export/import round trip was checked end to end, and the Streamer binary has
+no nlohmann symbols.
+
+\section*{Speed}
+Parsing a 14\,kB, 40-track Qobuz-like response: nlohmann 119\,$\mu$s, arc\_json 34\,$\mu$s (3.5$\times$).
+\end{document}
