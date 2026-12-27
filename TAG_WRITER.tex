@@ -1,0 +1,44 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\title{ArchiveEngine: escritor de etiquetas propio (\texttt{arc\_tag})}
+\date{2026-12-27}
+\begin{document}
+\maketitle
+
+\section{Qu\'e es}
+Sustituye a TagLib en \texttt{arc::write\_tags}. Escribe FLAC (comentario Vorbis y bloque PICTURE) y MP3 (ID3v2.4, texto
+UTF-8, APIC) sin ning\'un c\'odigo de terceros; en Android ya no hay que descargar ni compilar TagLib y utfcpp. Cualquier otro
+formato se rechaza con un error.
+
+\section{C\'omo escribe}
+\begin{itemize}
+\item Si los metadatos nuevos caben en el \'area de cabecera anterior, se parchea en el sitio y un bloque de relleno (FLAC) o ceros
+(ID3) absorbe la diferencia. En FLAC un hueco de 1--3 bytes no admite ni la cabecera de un bloque de relleno, as\'i que se reescribe.
+\item Si no caben, se escribe un archivo temporal contiguo y se renombra sobre el original, con los permisos del original y dejando
+relleno (4096 bytes en FLAC, 2048 en ID3) para que la siguiente edici\'on quepa en el sitio. Un fallo no toca el original.
+\item El audio nunca se modifica ni se recodifica.
+\item Claves: se pasan a may\'usculas; las inv\'alidas (vac\'ias, con \texttt{=}, fuera de ASCII imprimible) y los valores vac\'ios
+se omiten. En MP3 las claves conocidas van a su marco (\texttt{TIT2}, \texttt{TPE1}, \dots), \texttt{TRACKNUMBER}/\texttt{TRACKTOTAL} y
+\texttt{DISCNUMBER}/\texttt{DISCTOTAL} se combinan en \texttt{n/total}, \texttt{YEAR} solo sirve si no hay \texttt{DATE}, y el resto
+va a \texttt{TXXX:CLAVE}.
+\item \texttt{clear\_existing = false} (mezclar) solo existe para FLAC; en MP3 se rechaza en lugar de hacerlo mal. Streamer siempre
+usa \texttt{true}.
+\end{itemize}
+
+\section{Pruebas}
+\texttt{arc\_tag\_test} (\texttt{test\_ArchiveEngine}) usa TagLib \emph{solo como lector}: lo escrito debe leerse igual y los bytes de
+audio no deben cambiar. Cubre 48 comprobaciones m\'as barridos: todos los huecos de relleno de 0 a 100 bytes, 300 longitudes
+aleatorias, una car\'atula de 3 MB (tama\~nos sincr\'onicos de varios bytes), archivos inv\'alidos que deben quedar intactos y
+3000 mutaciones de cabeceras (nunca falla ni modifica el archivo ante un error).
+Pruebas de mutaci\'on sobre el propio c\'odigo (copia de la cola desplazada, regla del hueco, tama\~nos no sincr\'onicos,
+conservar la imagen vieja): las cinco las detecta el test; dos de ellas exigieron a\~nadir casos dirigidos.
+
+Comprobaci\'on con herramientas independientes sobre un FLAC y un MP3 reales (generados con ffmpeg, flac y lame):
+\texttt{flac -t} pasa, \texttt{metaflac} lista los bloques y la car\'atula (600$\times$600 detectada del JPEG), \texttt{ffprobe} lee todas
+las etiquetas y la imagen, y el MD5 del audio es id\'entico antes y despu\'es en ambos.
+
+\section{Velocidad}
+Archivo de 158 MB sin relleno (reescritura completa): 51--52 ms frente a 53--55 ms de TagLib. Cuando cabe en el sitio, ambos
+tardan menos de 0.2 ms. Es una paridad: la copia est\'a limitada por la memoria. La ganancia es la propiedad y quitar la dependencia.
+\end{document}
