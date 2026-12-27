@@ -90,7 +90,7 @@ The engine lives in three repositories: src_ArchiveEngine (the essential code), 
 \item \texttt{refs.bib}
 \end{itemize}
 \section{How to Reproduce}
-Build and run from a build directory under /home/nerio/pkg\_t30 (never in /tmp): \texttt{cmake -S test_ArchiveEngine -B build \&\& cmake --build build \&\& ctest --test-dir build}. The optional GPU tests need the sibling src_VkCompute and glslc (or slangc for the font engine); they skip with exit code 77 without a Vulkan device. The Lean proofs are in test_ArchiveEngine/lean (\texttt{lake build}); they contain no sorry.
+Build and run from a build directory under /home/nerio/pkg\_t30 (never in /tmp): \texttt{cmake -S test_ArchiveEngine -B build \&\& cmake --build build \&\& ctest --test-dir build}. The optional GPU tests need the sibling src_VulkanCompute and glslc (or slangc for the font engine); they skip with exit code 77 without a Vulkan device. The Lean proofs are in test_ArchiveEngine/lean (\texttt{lake build}); they contain no sorry.
 \section{What Is Proved and What Is Not}
 Proved: statements about exact models (integers, bit-vectors, lists), stated in the comments of each Lean file. Not proved: IEEE-754 behaviour of the real float code, that each C++ or shader equals its Lean model (the tests compare them on the inputs listed in the test catalogue), driver behaviour, and any device other than the two tested.
 \section{Decisions}
