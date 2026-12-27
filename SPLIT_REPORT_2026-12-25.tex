@@ -1,0 +1,57 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\usepackage[margin=1.8cm]{geometry}\usepackage{fvextra}
+\title{ArchiveEngine: report of the split into src\_, doc\_ and test\_}\date{2026-12-25}
+\begin{document}\maketitle
+Historical record, in Spanish, as written that day: what was compared before and after, what passed, what was
+\textbf{not} tested and what was left to decide. Names and paths are those of that date and may have changed since.
+Lines about credentials and personal data were left out.
+\begin{Verbatim}[breaklines,breakanywhere,fontsize=\footnotesize]
+PRUEBA DE DIVISION archive_engine -> src_ArchiveEngine / doc_ArchiveEngine / test_ArchiveEngine   (2026-12-25)
+Origen: clon fresco https://github.com/minervarr/archive_engine.git (el clon funciono, sin fallback) en _scratch/orig_ArchiveEngine, HEAD c2c9fcd, 56 ficheros versionados. Nada tocado en ~/code/minervarr.
+Destino: ~/pkg_t30/split/minervarr/{src,doc,test}_ArchiveEngine, git init -b main, 1 commit "initial import" cada uno (git_wrapper, autor nava, sin remoto, sin push). Sin submodulos ni copias.
+
+1. ARBOL (nivel superior)
+src_ArchiveEngine  (48 ficheros, 360K)  .gitignore LICENSE core/(29: CMakeLists, util, fs, archive, net, tag; sin tests) platform/android/(15: CMake, JNI, gradle+wrapper, java, manifest) scripts/(2: linux/build.sh, windows/build.bat)
+doc_ArchiveEngine  (5 ficheros, 288K)   README.md AGENTS.md CLAUDE.md git_wrapper(binario 270K) .gitignore
+test_ArchiveEngine (6 ficheros, 48K)    CMakeLists.txt .gitignore tests/(4: paths_test walk_test media_index_test list_test .cc)
+Cuentas: 48+4+4 = 56 originales, cada uno en exactamente un repo; nuevos: CMakeLists de test, 2 .gitignore (doc, test).
+
+2. QUE VA DONDE
+- src: core/ (4 modulos arc_util, arc_fs, arc_archive, arc_net, arc_tag), platform/android (build del lado Android: necesario para compilar), scripts/*/build.sh|bat (compilan la biblioteca, "smoke build"), LICENSE. Ediciones: quitada la opcion ARC_BUILD_FS_TESTS de core/CMakeLists.txt y el bloque de tests de core/fs/CMakeLists.txt. LICENSE: EXISTE en el original (GNU AGPLv3), copiada tal cual a src; no hay copia en doc ni test.
+- test: core/fs/tests/*.cc -> tests/. CMakeLists de nivel superior (patron VkCompute): cache ARC_SRC_DIR por defecto ${CMAKE_CURRENT_SOURCE_DIR}/../src_ArchiveEngine (FATAL_ERROR claro si falta; probado con /nonexistent), cache ARC_DOC_DIR (informativa, no la usa ningun test: el original no tiene meta-tests); add_subdirectory(<src>/core); mismos targets arc_paths_test... con OUTPUT_NAME igual; registra los 4 con add_test (el original NO usaba ctest, ver 3); C++17 y Debug por defecto como el original.
+- doc: README, AGENTS, CLAUDE (con cabecera "SPLIT LAYOUT" con equivalencias de rutas viejas->nuevas, resto historico), git_wrapper. No hay .tex, manual, Lean ni baselines en el original; la documentacion esta en .md (se dejo en .md tal cual, no se reescribio a .tex).
+
+3. CTEST (Debug, Ninja)
+Baseline del original: el original NO registra tests en ctest (no hay enable_testing; "ctest" sin tests). Se construyo con la receta del propio repo (cmake -S core -DCMAKE_BUILD_TYPE=Debug -DARC_BUILD_FS_TESTS=ON, con archive ON; libarchive se descargo por red) y se ejecutaron los 4 binarios 3 veces: todos rc=0 las 3 veces (no intermitentes).
+test                   baseline (binario directo, 3 corridas)   split (ctest, 3 corridas)
+arc_paths_test         pass x3                                  Passed x3
+arc_walk_test          pass x3                                  Passed x3
+arc_media_index_test   pass x3                                  Passed x3
+arc_list_test          pass x3                                  Passed x3
+Mismo conjunto, mismos resultados: 4/4. Unica diferencia: los nombres ctest son nuevos (arc_ + nombre del binario) porque antes no existian. src_ArchiveEngine compila solo (cmake -S src/core, archive OFF, ok). El split completo construye tambien arc_archive (libarchive 3.7.4 por URL, sin checksum, como antes).
+Nota tecnica: al principio fallo walk_test por faltar C++17 en el CMake de test (core fijaba CMAKE_CXX_STANDARD 17 y heredaba); corregido en test_.
+
+4. DOCS: no hay LaTeX que compilar (todo .md).
+
+5. DECISIONES A CONFIRMAR
+ a) Docs en .md (el original); si quieres .tex hay que convertirlos.
+ b) git_wrapper (binario del flujo del autor, lo exigen README/AGENTS/CLAUDE): puesto en doc_. Alternativa: en cada repo, o fuera. Ojo: es un binario de 270K en el repo.
+ c) scripts/linux|windows build.sh|bat: en src (son build). Decir si prefieres test_.
+ d) platform/android (incluye gradle-wrapper.jar binario): en src, porque es la compilacion Android de la biblioteca.
+ e) Los tests no se registraban en ctest: ahora si (en test_). Sin meta-tests.
+ f) test_ compila archive ON por defecto (descarga red); offline: -DARC_BUILD_ARCHIVE=OFF.
+ g) AGENTS.md/README.md aun tienen los comandos de build viejos (solo la cabecera de CLAUDE.md esta actualizada); y reglas que mencionan "Tests are plain assert binaries run directly" y la ruta core/.
+ h) Nada sin clasificar.
+
+6. QUE CAMBIAR EN EL ORIGINAL Y CONSUMIDORES
+ - Original: retirar tests/docs/git_wrapper y la opcion ARC_BUILD_FS_TESTS, o sustituir el repo por src_ArchiveEngine (renombrar).
+ - Consumidores usan el repo como submodulo y add_subdirectory(.../archive_engine/core), y platform/android/... (media_index_jni.cpp, java srcDirs): 
+   Matrix_Player (.gitmodules framework/archive_engine; CMakeLists.txt:250; android/CMakeLists.txt:41,312,322; android/app/build.gradle:70), Klend-ario (.gitmodules; CMakeLists.txt:41), Manito y simpleClock (.gitmodules; framework/archive_engine). streamer/KawusapiCC y pureFrameworkLibs: no aparecen referencias directas en sus CMakeLists/.gitmodules (comprobado en los 4 consumidores listados; KawusapiCC lo menciona CLAUDE.md como anidado).
+   Con src_ArchiveEngine, las RUTAS dentro (core/, platform/android/) NO cambian; solo cambia la URL/nombre del submodulo si se renombra. Si el remoto se queda con el mismo nombre no hay cambio de rutas.
+ - Cualquier consumidor que corriera los tests del motor (build_test con ARC_BUILD_FS_TESTS) debe pasar a usar test_ArchiveEngine.
+ - Actualizar CLAUDE.md/AGENTS.md/README (rutas de build) en doc_.
+
+NOTA (2026-12-25, tras la revision): git_wrapper se quito a proposito de doc_ArchiveEngine (no es el mismo binario que el instalado y la herramienta tiene su propio repositorio git_Wrapper). doc_ tiene 4 archivos.
+
+\end{Verbatim}
+\end{document}
