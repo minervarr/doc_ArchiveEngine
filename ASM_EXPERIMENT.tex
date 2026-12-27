@@ -51,6 +51,5 @@ Three repeated runs of the MD5 and the 1 KiB AVX-512 encode rows differ by under
  1.22--1.24$\times$ on the core. The reason is the 64-step chain: the compiler spills round state and constants, the hand version
  keeps state in four registers and broadcasts each constant from memory.
 \end{itemize}
-Decision: no assembly is moved into \texttt{src\_}. The MD5 gain is real but modest and platform specific; the intrinsic code
-stays the single maintained implementation, and the assembly remains here as evidence and as a drop-in option.
+Decision (revised on the author's instruction to merge whatever is faster): the multi-buffer MD5 assembly was moved into \texttt{src\_ArchiveEngine/util/src/simd} (\texttt{md5\_x8\_avx2.S}, \texttt{md5\_x16\_avx512.S}), built only on x86-64 Linux, Android and BSD, with the intrinsic code as fallback. Measured after the merge with \texttt{arc\_simd\_bench}, 1 MiB: AVX2 3964 to 4637 MB/s, AVX-512 9106 to 9475--9852 MB/s; all six tests pass. Every other kernel stays in intrinsics.
 \end{document}
